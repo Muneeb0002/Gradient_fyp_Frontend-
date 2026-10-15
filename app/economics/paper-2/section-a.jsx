@@ -103,7 +103,7 @@ export default function EconomicsPaperTwoSectionAScreen() {
   return (
     <LinearGradient
       colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
       <SafeAreaView style={{ flex: 1 }}>

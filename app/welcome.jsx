@@ -18,34 +18,30 @@ export default function WelcomeScreen() {
         Colors.backgroundMiddle,
         Colors.backgroundEnd,
       ]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
-      <SafeAreaView className="flex-1 justify-between px-6 py-10">
-        <View className="items-center mt-4">
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.topContent}>
           <Image
             source={require("../assets/images/logo.png")}
-            className="w-48 h-48"
+            style={styles.logo}
             resizeMode="contain"
           />
 
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
-            className="text-2xl font-bold text-center mt-2 w-full"
-            style={{ color: Colors.accent }}
+            style={styles.title}
           >
             Smarter Answers, Better Grades
           </Text>
 
-          <Text
-            className="text-base text-center mt-3 px-6"
-            style={{ color: Colors.textSecondary }}
-          >
+          <Text style={styles.subtitle}>
             AI-Powered Exam Intelligence
           </Text>
 
-          <View className="flex-row justify-center gap-3 mt-8 flex-wrap px-2">
+          <View style={styles.badgeRow}>
             {[
               { icon: "school-outline", label: "O Level" },
               { icon: "trophy-outline", label: "Exam-style" },
@@ -53,22 +49,14 @@ export default function WelcomeScreen() {
             ].map((item) => (
               <View
                 key={item.label}
-                className="flex-row items-center gap-2 px-3 py-2 rounded-full"
-                style={{
-                  backgroundColor: Colors.surfaceAlt,
-                  borderWidth: 1,
-                  borderColor: Colors.cardBorder,
-                }}
+                style={styles.badgePill}
               >
                 <MaterialCommunityIcons
                   name={item.icon}
                   size={18}
                   color={Colors.accent}
                 />
-                <Text
-                  className="text-xs font-semibold"
-                  style={{ color: Colors.textSecondary }}
-                >
+                <Text style={styles.badgeText}>
                   {item.label}
                 </Text>
               </View>
@@ -76,14 +64,7 @@ export default function WelcomeScreen() {
           </View>
         </View>
 
-        <View
-          className="mb-4 p-5 rounded-3xl"
-          style={{
-            backgroundColor: Colors.surface,
-            borderWidth: 1,
-            borderColor: Colors.cardBorder,
-          }}
-        >
+        <View style={styles.card}>
           <PrimaryButton
             title="Login"
             handlePress={() => router.push("/auth/login")}
@@ -97,3 +78,67 @@ export default function WelcomeScreen() {
     </LinearGradient>
   );
 }
+
+const styles = {
+  safe: {
+    flex: 1,
+    justifyContent: "space-between",
+    paddingHorizontal: 24,
+    paddingVertical: 32,
+  },
+  topContent: {
+    alignItems: "center",
+    marginTop: 16,
+  },
+  logo: {
+    width: 192,
+    height: 192,
+  },
+  title: {
+    color: Colors.accent,
+    fontSize: 24,
+    fontWeight: "700",
+    textAlign: "center",
+    marginTop: 8,
+    width: "100%",
+  },
+  subtitle: {
+    color: Colors.textSecondary,
+    fontSize: 16,
+    textAlign: "center",
+    marginTop: 12,
+    paddingHorizontal: 24,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 12,
+    marginTop: 32,
+    flexWrap: "wrap",
+    paddingHorizontal: 8,
+  },
+  badgePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9999,
+    backgroundColor: Colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+  },
+  badgeText: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  card: {
+    marginBottom: 16,
+    padding: 20,
+    borderRadius: 24,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+  },
+};

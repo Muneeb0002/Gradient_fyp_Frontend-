@@ -70,7 +70,7 @@ export default function MathsNumericalScreen() {
   return (
     <LinearGradient
       colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
       <ThemedMessageModal
@@ -79,7 +79,7 @@ export default function MathsNumericalScreen() {
         message={dialog?.message ?? ""}
         onClose={() => setDialog(null)}
       />
-      <SafeAreaView className="flex-1">
+      <SafeAreaView style={{ flex: 1 }}>
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scroll}

@@ -110,10 +110,10 @@ export default function SolutionScreen() {
         Colors.backgroundMiddle,
         Colors.backgroundEnd,
       ]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
-      <SafeAreaView className="flex-1">
+      <SafeAreaView style={{ flex: 1 }}>
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scroll}

@@ -10,9 +10,11 @@ export default function QuestionInput({
 }) {
   const controlled = value !== undefined && onChangeText !== undefined;
   return (
-    <View className="mb-4">
+    <View style={{ marginBottom: 16 }}>
       {!hideLabel ? (
-        <Text style={{ color: Colors.textSecondary }}>Enter your question</Text>
+        <Text style={{ color: Colors.textSecondary, fontSize: 13, fontWeight: "600", marginBottom: 8 }}>
+          Enter your question
+        </Text>
       ) : null}
 
       {helperText ? (
@@ -32,13 +34,17 @@ export default function QuestionInput({
         placeholder={placeholder}
         placeholderTextColor={Colors.textMuted}
         multiline
-        className={hideLabel ? "p-4 rounded-2xl" : "mt-2 p-4 rounded-2xl"}
         style={{
           backgroundColor: Colors.surfaceAlt,
           borderWidth: 1,
           borderColor: Colors.cardBorder,
           color: Colors.white,
           minHeight: 120,
+          padding: 16,
+          borderRadius: 16,
+          marginTop: hideLabel ? 0 : 8,
+          textAlignVertical: "top",
+          fontSize: 15,
         }}
         {...(controlled
           ? { value, onChangeText }

@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useScrollFieldIntoView } from "../../src/hooks/useScrollFieldIntoView.js";
 import {
@@ -29,7 +29,6 @@ import { useLogin } from "../../src/hooks/useLogin.js";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const authMessage = params?.authMessage;
@@ -79,7 +78,7 @@ export default function LoginScreen() {
           localSession.user?.firstName ||
           localSession.user?.displayName?.split?.(" ")?.[0] ||
           "User";
-        navigateAfterLogin(navigation, role, name);
+        navigateAfterLogin(router, role, name);
       });
       return;
     }
@@ -96,7 +95,7 @@ export default function LoginScreen() {
           data?.user?.firstName ||
           data?.user?.displayName?.split?.(" ")?.[0] ||
           "User";
-        navigateAfterLogin(navigation, role, firstNameToShow);
+        navigateAfterLogin(router, role, firstNameToShow);
       },
       onError: (err) => {
         const errorMsg = getApiErrorMessage(err, "Login failed. Please try again.");
@@ -116,7 +115,7 @@ export default function LoginScreen() {
         Colors.backgroundMiddle,
         Colors.backgroundEnd,
       ]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
       <ThemedMessageModal
@@ -126,10 +125,10 @@ export default function LoginScreen() {
         onClose={() => setErrorModal(null)}
         confirmLabel="OK"
       />
-      <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : "padding"}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
           keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
         >
           <ScrollView
@@ -147,27 +146,25 @@ export default function LoginScreen() {
               paddingBottom: 160,
             }}
           >
-            <Pressable onPress={() => router.back()} className="mb-2">
+            <Pressable onPress={() => router.back()} style={{ marginBottom: 8 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.white} />
             </Pressable>
 
-            <View className="items-center mb-5">
+            <View style={{ alignItems: "center", marginBottom: 20 }}>
               <Image
                 source={require("../../assets/images/logo.png")}
-                className="w-40 h-40"
+                style={{ width: 160, height: 160 }}
                 resizeMode="contain"
               />
 
               <Text
-                className="text-xl font-bold text-center mt-2"
-                style={{ color: Colors.accent }}
+                style={{ color: Colors.accent, fontSize: 20, fontWeight: "700", textAlign: "center", marginTop: 8 }}
               >
                 Welcome Back
               </Text>
 
               <Text
-                className="text-base text-center mt-1"
-                style={{ color: Colors.textSecondary }}
+                style={{ color: Colors.textSecondary, fontSize: 16, textAlign: "center", marginTop: 4 }}
               >
                 Login to continue your learning
               </Text>
@@ -175,11 +172,13 @@ export default function LoginScreen() {
 
             {authMessage ? (
               <View
-                className="p-4 rounded-3xl mb-4"
                 style={{
                   backgroundColor: "rgba(79, 209, 197, 0.12)",
                   borderWidth: 1,
                   borderColor: "rgba(79, 209, 197, 0.35)",
+                  padding: 16,
+                  borderRadius: 24,
+                  marginBottom: 16,
                 }}
               >
                 <Text style={{ color: Colors.accent, fontWeight: "800" }}>
@@ -189,11 +188,12 @@ export default function LoginScreen() {
             ) : null}
 
             <View
-              className="p-5 rounded-3xl"
               style={{
                 backgroundColor: Colors.surface,
                 borderWidth: 1,
                 borderColor: Colors.cardBorder,
+                padding: 20,
+                borderRadius: 24,
               }}
             >
               <InputField
@@ -226,7 +226,7 @@ export default function LoginScreen() {
               </View>
 
               <Pressable
-                className="items-end mb-6"
+                style={{ alignItems: "flex-end", marginBottom: 24 }}
                 onPress={() => router.push("/auth/forgot-password")}
               >
                 <Text style={{ color: Colors.primary }}>Forgot password?</Text>
@@ -258,12 +258,12 @@ export default function LoginScreen() {
               {isPending && (
                 <ActivityIndicator
                   color={Colors.accent}
-                  className="mt-4"
                   size="small"
+                  style={{ marginTop: 16 }}
                 />
               )}
 
-              <View className="flex-row justify-center mt-6">
+              <View style={{ flexDirection: "row", justifyContent: "center", marginTop: 24 }}>
                 <Text style={{ color: Colors.textSecondary }}>
                   Don&apos;t have an account?{" "}
                 </Text>

@@ -1,9 +1,8 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useFocusEffect } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -41,9 +40,8 @@ export default function Dashboard() {
   
   const { data: count, isLoading, isError } = useChatHistory();
   
-  // const totalCount = isLoading ? "..." : isError ? "0" : responseData?.count ?? 0;
- 
-  console.log(totalCount) 
+  const totalCount = isLoading ? "..." : isError ? "0" : count?.count ?? 0;
+
   useFocusEffect(
     useCallback(() => {
       getProfile().then((p) => {
@@ -83,7 +81,7 @@ export default function Dashboard() {
         Colors.backgroundMiddle,
         Colors.backgroundEnd,
       ]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
       <ThemedConfirmModal
@@ -95,7 +93,7 @@ export default function Dashboard() {
         onCancel={() => setExitVisible(false)}
         onConfirm={confirmExit}
       />
-      <SafeAreaView className="flex-1">
+      <SafeAreaView style={{ flex: 1 }}>
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28, paddingTop: 12 }}
@@ -155,7 +153,7 @@ export default function Dashboard() {
               </View>
             </Pressable>
 
-            <View className="flex-row gap-2">
+            <View style={{ flexDirection: "row", gap: 8 }}>
               <Pressable
                 onPress={() => setShowNotificationsModal(true)}
                 style={styles.iconBtn}
@@ -199,7 +197,7 @@ export default function Dashboard() {
                 <Text style={{ color: Colors.textSecondary, fontSize: 13 }}>
                   Total questions asked
                 </Text>
-                <Text style={styles.statNumber}>{data}</Text>
+                <Text style={styles.statNumber}>{totalCount}</Text>
               </View>
               <View style={[styles.statBadge, { marginLeft: 10 }]}>
                 <Text style={styles.statBadgeText}>This Status</Text>
@@ -210,7 +208,7 @@ export default function Dashboard() {
 
           <SectionHeading title="Your subjects" icon="view-grid-outline" />
 
-          <View className="flex-row flex-wrap justify-between">
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
             <SubjectCard
               title="Mathematics"
               icon="calculator-variant"

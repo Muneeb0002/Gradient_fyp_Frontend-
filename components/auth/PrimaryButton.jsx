@@ -12,7 +12,6 @@ export default function PrimaryButton({
     <Pressable
       onPress={handlePress}
       disabled={isLoading}
-      className="py-4 rounded-2xl items-center active:opacity-80"
       style={[
         styles.base,
         noMargin ? styles.noMargin : styles.withMargin,
@@ -34,6 +33,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     borderWidth: 1,
     borderColor: Colors.primaryDark,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
   },
   withMargin: {
     marginBottom: 12,

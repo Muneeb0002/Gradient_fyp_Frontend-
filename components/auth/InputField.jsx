@@ -18,8 +18,10 @@ export default function InputField({
   const effectiveSecure = passwordToggle ? passwordHidden : secureTextEntry;
 
   return (
-    <View className="mb-4">
-      <Text className="mb-2 text-sm font-medium" style={{ color: Colors.textSecondary }}>
+    <View style={{ marginBottom: 16 }}>
+      <Text
+        style={{ color: Colors.textSecondary, marginBottom: 8, fontSize: 14, fontWeight: "500" }}
+      >
         {label}
       </Text>
 
@@ -30,14 +32,16 @@ export default function InputField({
           placeholderTextColor={Colors.textMuted}
           secureTextEntry={effectiveSecure}
           {...(controlled ? { value, onChangeText } : {})}
-          className="py-4 rounded-2xl"
           style={{
             backgroundColor: Colors.surface,
             borderWidth: 1,
             borderColor: error ? Colors.danger : Colors.cardBorder,
             color: Colors.textPrimary,
+            paddingVertical: 14,
             paddingLeft: 16,
             paddingRight: passwordToggle ? 48 : 16,
+            borderRadius: 16,
+            fontSize: 15,
           }}
         />
         {passwordToggle ? (

@@ -1,7 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useFocusEffect } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -64,7 +63,7 @@ export default function EconomicsPaperOneResultScreen() {
   return (
     <LinearGradient
       colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
       <SafeAreaView style={{ flex: 1 }}>

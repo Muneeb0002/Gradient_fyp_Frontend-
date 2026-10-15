@@ -71,37 +71,38 @@ export default function VerifyOtpScreen() {
   return (
     <LinearGradient
       colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
-      <SafeAreaView className="flex-1">
+      <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          className="flex-1"
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1 }}
         >
           <ScrollView
             contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 20 }}
             showsVerticalScrollIndicator={false}
           >
 
-            <Pressable onPress={() => router.back()} className="mb-4">
+            <Pressable onPress={() => router.back()} style={{ marginBottom: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.white} />
             </Pressable>
 
-            <Text className="text-2xl font-bold mb-2" style={{ color: Colors.accent }}>
+            <Text style={{ color: Colors.accent, fontSize: 24, fontWeight: "700", marginBottom: 8 }}>
               Reset Password
             </Text>
 
-            <Text className="text-base mb-6" style={{ color: Colors.textSecondary }}>
+            <Text style={{ color: Colors.textSecondary, fontSize: 16, marginBottom: 24 }}>
               Enter your registered email, received OTP and set a new password.
             </Text>
 
             <View
-              className="p-5 rounded-3xl"
               style={{
                 backgroundColor: Colors.surface,
                 borderWidth: 1,
                 borderColor: Colors.cardBorder,
+                padding: 20,
+                borderRadius: 24,
               }}
             >
               <InputField
@@ -147,7 +148,7 @@ export default function VerifyOtpScreen() {
                 </Text>
               ) : null}
 
-              <View className="mt-6">
+              <View style={{ marginTop: 24 }}>
                 <PrimaryButton
                   title={isPending ? "Updating..." : "Update Password"}
                   handlePress={handleResetAction}
@@ -156,7 +157,7 @@ export default function VerifyOtpScreen() {
               </View>
 
               {isPending && (
-                <ActivityIndicator color={Colors.accent} size="small" className="mt-4" />
+                <ActivityIndicator color={Colors.accent} size="small" style={{ marginTop: 16 }} />
               )}
             </View>
 

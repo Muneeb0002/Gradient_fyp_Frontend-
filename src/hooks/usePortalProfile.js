@@ -1,4 +1,4 @@
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ADMIN_PROFILE } from "../../constants/adminPortalData";
 import { getPortalProfile } from "../../lib/portalSession";

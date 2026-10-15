@@ -14,7 +14,7 @@ export default function GeoInput({ onSubmit, compact = false }) {
   return (
     <View>
       {!compact ? (
-        <Text style={{ color: Colors.textSecondary }}>
+        <Text style={styles.label}>
           Enter your question (optional)
         </Text>
       ) : null}
@@ -24,27 +24,35 @@ export default function GeoInput({ onSubmit, compact = false }) {
         placeholderTextColor={Colors.textMuted}
         value={text}
         onChangeText={setText}
-        className={compact ? "p-4 rounded-2xl" : "mt-2 p-4 rounded-2xl"}
         style={{
           backgroundColor: Colors.surfaceAlt,
           borderWidth: 1,
           borderColor: Colors.cardBorder,
           color: Colors.white,
           minHeight: 100,
+          padding: 16,
+          borderRadius: 16,
+          marginTop: compact ? 0 : 8,
+          textAlignVertical: "top",
+          fontSize: 15,
         }}
         multiline
       />
 
       <Pressable
         onPress={() => onSubmit({ text })}
-        className="py-4 rounded-2xl items-center mt-4"
         style={{
           backgroundColor: Colors.primary,
           borderWidth: 1,
           borderColor: Colors.primaryDark,
+          paddingVertical: 16,
+          borderRadius: 16,
+          alignItems: "center",
+          justifyContent: "center",
+          marginTop: 16,
         }}
       >
-        <Text style={{ color: "white", fontWeight: "700" }}>Analyze</Text>
+        <Text style={{ color: "white", fontWeight: "700", fontSize: 16 }}>Analyze</Text>
       </Pressable>
     </View>
   );

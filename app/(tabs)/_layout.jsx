@@ -1,4 +1,4 @@
-﻿import { Tabs } from "expo-router";
+import { Tabs } from "expo-router";
 import { Platform, StyleSheet, View } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -6,7 +6,11 @@ import Colors from "../../constants/Colors";
 
 function TabIcon({ name, library, focused, color }) {
   if (library === "ionic") {
-    return <Ionicons name={name} size={24} color={color} />;
+    return (
+      <View style={{ alignItems: "center", justifyContent: "center" }}>
+        <Ionicons name={focused ? name : name + "-outline"} size={24} color={color} />
+      </View>
+    );
   }
   return (
     <View style={{ alignItems: "center", justifyContent: "center" }}>
@@ -32,6 +36,7 @@ export default function TabLayout() {
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarShowLabel: true,
         tabBarLabelStyle: styles.label,
+        safeAreaInsets: { bottom: 0 },
       }}
     >
       <Tabs.Screen
@@ -69,11 +74,7 @@ export default function TabLayout() {
         options={{
           title: "Settings",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? "settings" : "settings-outline"}
-              size={23}
-              color={color}
-            />
+            <TabIcon name="settings" library="ionic" focused={focused} color={color} />
           ),
         }}
         listeners={{ tabPress: haptic }}
@@ -98,11 +99,12 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
-    paddingBottom: 0,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   label: {
     fontSize: 11,
     fontWeight: "700",
-    marginBottom: 8,
+    marginBottom: 4,
   },
 });

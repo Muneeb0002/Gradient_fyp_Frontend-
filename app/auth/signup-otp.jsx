@@ -103,36 +103,42 @@ export default function SignupOtpScreen() {
   return (
     <LinearGradient
       colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
-      <SafeAreaView className="flex-1">
+      <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
-          className="flex-1"
+          style={{ flex: 1 }}
         >
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48 }}
             showsVerticalScrollIndicator={false}
           >
-            <Pressable onPress={handleBack} className="mb-4">
+            <Pressable onPress={handleBack} style={{ marginBottom: 16 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.white} />
             </Pressable>
 
-            <View className="items-center mb-6">
+            <View style={{ alignItems: "center", marginBottom: 24 }}>
               <View
-                className="w-16 h-16 rounded-2xl items-center justify-center mb-4"
-                style={{ backgroundColor: "rgba(79, 209, 197, 0.15)" }}
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 16,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginBottom: 16,
+                  backgroundColor: "rgba(79, 209, 197, 0.15)",
+                }}
               >
                 <Ionicons name="mail-outline" size={32} color={Colors.accent} />
               </View>
-              <Text className="text-2xl font-bold text-center" style={{ color: Colors.accent }}>
+              <Text style={{ color: Colors.accent, fontSize: 24, fontWeight: "700", textAlign: "center" }}>
                 Check your email
               </Text>
               <Text
-                className="text-base text-center mt-2 px-2 leading-6"
-                style={{ color: Colors.textSecondary }}
+                style={{ color: Colors.textSecondary, fontSize: 16, textAlign: "center", marginTop: 8, paddingHorizontal: 8, lineHeight: 24 }}
               >
                 We sent a 6-digit code to{" "}
                 <Text style={{ color: Colors.white, fontWeight: "700" }}>{displayEmail}</Text>.
@@ -140,11 +146,12 @@ export default function SignupOtpScreen() {
             </View>
 
             <View
-              className="p-5 rounded-3xl"
               style={{
                 backgroundColor: Colors.surface,
                 borderWidth: 1,
                 borderColor: Colors.cardBorder,
+                padding: 20,
+                borderRadius: 24,
               }}
             >
               <InputField
@@ -174,9 +181,9 @@ export default function SignupOtpScreen() {
                 disabled={isPending}
               />
 
-              {isPending && <ActivityIndicator color={Colors.accent} size="small" className="mt-4" />}
+              {isPending && <ActivityIndicator color={Colors.accent} size="small" style={{ marginTop: 16 }} />}
 
-              <Pressable onPress={handleResend} className="mt-6 items-center py-2" disabled={isPending}>
+              <Pressable onPress={handleResend} style={{ marginTop: 24, alignItems: "center", paddingVertical: 8 }} disabled={isPending}>
                 <Text style={{ color: Colors.primary, fontWeight: "600" }}>Resend code</Text>
               </Pressable>
             </View>

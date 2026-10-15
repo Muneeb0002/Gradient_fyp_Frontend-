@@ -7,15 +7,22 @@ export default function SubjectCard({ title, icon, onPress }) {
   return (
     <Pressable
       onPress={onPress}
-      className="w-[48%] p-4 rounded-2xl mb-4 items-center"
       style={{
+        width: "48%",
+        padding: 16,
+        borderRadius: 16,
+        marginBottom: 16,
+        alignItems: "center",
+        justifyContent: "center",
         backgroundColor: Colors.surface,
         borderWidth: 1,
         borderColor: Colors.cardBorder,
       }}
     >
       <MaterialCommunityIcons name={icon} size={30} color={Colors.accent} />
-      <Text className="mt-2 font-semibold" style={{ color: Colors.white }}>
+      <Text
+        style={{ color: Colors.white, marginTop: 8, fontWeight: "600", fontSize: 14 }}
+      >
         {title}
       </Text>
     </Pressable>

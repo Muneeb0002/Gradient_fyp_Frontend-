@@ -109,13 +109,13 @@ export default function SignUpScreen() {
         Colors.backgroundMiddle,
         Colors.backgroundEnd,
       ]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
-      <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
           keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
         >
           <ScrollView
@@ -132,28 +132,26 @@ export default function SignUpScreen() {
             showsVerticalScrollIndicator={false}
           >
             {/* Back Button */}
-            <Pressable onPress={() => router.back()} className="mb-2 mt-2">
+            <Pressable onPress={() => router.back()} style={{ marginBottom: 8, marginTop: 8 }}>
               <Ionicons name="arrow-back" size={24} color={Colors.white} />
             </Pressable>
 
             {/* Header Section */}
-            <View className="items-center mb-6">
+            <View style={{ alignItems: "center", marginBottom: 24 }}>
               <Image
                 source={require("../../assets/images/logo.png")}
-                className="w-40 h-40"
+                style={{ width: 160, height: 160 }}
                 resizeMode="contain"
               />
 
               <Text
-                className="text-xl font-bold text-center mt-3"
-                style={{ color: Colors.accent }}
+                style={{ color: Colors.accent, fontSize: 20, fontWeight: "700", textAlign: "center", marginTop: 12 }}
               >
                 Create Account
               </Text>
 
               <Text
-                className="text-base text-center mt-1"
-                style={{ color: Colors.textSecondary }}
+                style={{ color: Colors.textSecondary, fontSize: 16, textAlign: "center", marginTop: 4 }}
               >
                 Start your journey to better grades
               </Text>
@@ -161,11 +159,13 @@ export default function SignUpScreen() {
 
             {authMessage ? (
               <View
-                className="p-4 rounded-3xl mb-4"
                 style={{
                   backgroundColor: "rgba(79, 209, 197, 0.12)",
                   borderWidth: 1,
                   borderColor: "rgba(79, 209, 197, 0.35)",
+                  padding: 16,
+                  borderRadius: 24,
+                  marginBottom: 16,
                 }}
               >
                 <Text style={{ color: Colors.accent, fontWeight: "800" }}>
@@ -176,11 +176,12 @@ export default function SignUpScreen() {
 
             {/* Form Card */}
             <View
-              className="p-5 rounded-3xl"
               style={{
                 backgroundColor: Colors.surface,
                 borderWidth: 1,
                 borderColor: Colors.cardBorder,
+                padding: 20,
+                borderRadius: 24,
               }}
             >
               <InputField
@@ -244,7 +245,7 @@ export default function SignUpScreen() {
                 </Text>
               ) : null}
 
-              <View className="mt-4">
+              <View style={{ marginTop: 16 }}>
                 <PrimaryButton
                   title={isPending ? <ActivityIndicator color={Colors.white} /> : "Create Account"}
                   handlePress={handleSignup}
@@ -256,7 +257,7 @@ export default function SignUpScreen() {
             {/* Login Link */}
             <Pressable 
                 onPress={() => router.push("/auth/login")} 
-                className="mt-6 items-center"
+                style={{ marginTop: 24, alignItems: "center" }}
                 disabled={isPending}
             >
               <Text style={{ color: Colors.textSecondary }}>

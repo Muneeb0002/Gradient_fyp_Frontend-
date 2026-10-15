@@ -54,26 +54,24 @@ export default function ForgotPasswordScreen() {
         Colors.backgroundMiddle,
         Colors.backgroundEnd,
       ]}
-      className="flex-1"
+      style={{ flex: 1 }}
     >
       <AppDecor />
-      <SafeAreaView className="flex-1 px-6 py-8">
+      <SafeAreaView style={{ flex: 1, paddingHorizontal: 24, paddingVertical: 32 }}>
         {/* Back Button */}
-        <Pressable onPress={() => router.back()} className="mb-4">
+        <Pressable onPress={() => router.back()} style={{ marginBottom: 16 }}>
           <Ionicons name="arrow-back" size={24} color={Colors.white} />
         </Pressable>
 
         {/* Title */}
-        <View className="mb-8">
+        <View style={{ marginBottom: 32 }}>
           <Text
-            className="text-2xl font-bold "
-            style={{ color: Colors.accent }}
+            style={{ color: Colors.accent, fontSize: 24, fontWeight: "700" }}
           >
             Forgot Password
           </Text>
           <Text
-            className="text-base mt-2"
-            style={{ color: Colors.textSecondary }}
+            style={{ color: Colors.textSecondary, fontSize: 16, marginTop: 8 }}
           >
             Enter your email to receive a password reset OTP
           </Text>
@@ -94,7 +92,7 @@ export default function ForgotPasswordScreen() {
         />
 
         {/* Send OTP Button */}
-        <View className="mt-6">
+        <View style={{ marginTop: 24 }}>
           {serverError ? (
             <Text style={{ color: Colors.danger, fontWeight: "700", marginBottom: 12 }}>
               {serverError}
