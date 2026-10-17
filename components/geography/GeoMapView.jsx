@@ -1,15 +1,34 @@
+import { useEffect, useRef } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import MapView, { Marker, Polygon, Polyline } from "react-native-maps";
+import MapView, { Marker, Polygon, Polyline, UrlTile } from "react-native-maps";
 import Colors from "../../constants/Colors";
 
 function FeatureLabel({ feature, isSelected }) {
+  const accentColor = feature.color || Colors.accent;
+
   return (
-    <View style={[styles.labelContainer, isSelected && styles.selectedLabelContainer]}>
+    <View
+      style={[
+        styles.labelContainer,
+        {
+          borderColor: isSelected ? Colors.accent : "rgba(255, 255, 255, 0.18)",
+          backgroundColor: isSelected ? "rgba(14, 31, 59, 0.96)" : "rgba(11, 22, 40, 0.88)",
+        },
+        isSelected && styles.selectedLabelContainer,
+      ]}
+    >
+      <View
+        style={[
+          styles.labelIndicatorDot,
+          { backgroundColor: isSelected ? Colors.accent : accentColor },
+        ]}
+      />
       <Text
+        numberOfLines={1}
         style={[
           styles.labelText,
-          { color: isSelected ? Colors.primary : feature.color || Colors.accent },
-          isSelected && { fontSize: 10, fontWeight: "900" },
+          { color: isSelected ? Colors.accent : Colors.white },
+          isSelected && { fontWeight: "800", fontSize: 9.5 },
         ]}
       >
         {feature.label}
@@ -18,27 +37,74 @@ function FeatureLabel({ feature, isSelected }) {
   );
 }
 
+const getLabelCoord = (feature) => {
+  if (feature.centerCoord) return feature.centerCoord;
+  if (!feature.coords || feature.coords.length === 0) return null;
+  if (feature.renderType === "marker") return feature.coords[0];
+
+  // For polylines (rivers/canals), place marker at the middle point so they don't all cluster at the mouth/origin
+  const midIndex = Math.floor(feature.coords.length / 2);
+  return feature.coords[midIndex] || feature.coords[0];
+};
+
 export default function GeoMapView({ rivers, onFeaturePress, selectedFeatureId }) {
+  const mapRef = useRef(null);
+
   const handlePress = (feature) => {
     if (onFeaturePress) onFeaturePress(feature);
   };
 
+  // Automatically zoom & fit the map to the displayed features
+  useEffect(() => {
+    if (!rivers || rivers.length === 0 || !mapRef.current) return;
+
+    const allCoords = [];
+    rivers.forEach((feat) => {
+      if (feat.coords && Array.isArray(feat.coords)) {
+        feat.coords.forEach((c) => {
+          if (c && typeof c.latitude === "number" && typeof c.longitude === "number") {
+            allCoords.push(c);
+          }
+        });
+      }
+    });
+
+    if (allCoords.length > 0) {
+      const timer = setTimeout(() => {
+        mapRef.current?.fitToCoordinates(allCoords, {
+          edgePadding: { top: 40, right: 40, bottom: 40, left: 40 },
+          animated: true,
+        });
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [rivers]);
+
   return (
     <MapView
-      style={{ width: "100%", height: 250, borderRadius: 10 }}
+      ref={mapRef}
+      style={styles.map}
+      mapType={Platform.OS === "android" ? "none" : "standard"}
       initialRegion={{
-        latitude: 30,
-        longitude: 70,
-        latitudeDelta: 10,
-        longitudeDelta: 10,
+        latitude: 30.3753,
+        longitude: 69.3451,
+        latitudeDelta: 8.5,
+        longitudeDelta: 8.5,
       }}
     >
+      <UrlTile
+        urlTemplate="https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png"
+        maximumZ={19}
+        flipY={false}
+        zIndex={-1}
+      />
       {rivers.map((feature, index) => {
         const isSelected = selectedFeatureId === feature.label;
         const key = `feature-${feature.label}-${index}`;
+        const labelCoord = getLabelCoord(feature);
 
         if (feature.renderType === "polygon" && feature.coords?.length >= 3) {
-          const fill = (feature.color || Colors.accent) + "55";
+          const fill = (feature.color || Colors.accent) + "44";
           return (
             <View key={key}>
               <Polygon
@@ -49,9 +115,9 @@ export default function GeoMapView({ rivers, onFeaturePress, selectedFeatureId }
                 tappable
                 onPress={() => handlePress(feature)}
               />
-              {feature.centerCoord ? (
+              {labelCoord ? (
                 <Marker
-                  coordinate={feature.centerCoord}
+                  coordinate={labelCoord}
                   tappable
                   onPress={() => handlePress(feature)}
                 >
@@ -82,17 +148,19 @@ export default function GeoMapView({ rivers, onFeaturePress, selectedFeatureId }
             <Polyline
               coordinates={feature.coords}
               strokeColor={isSelected ? Colors.accent : feature.color}
-              strokeWidth={isSelected ? 6 : 3}
+              strokeWidth={isSelected ? 5 : 3.5}
               tappable
               onPress={() => handlePress(feature)}
             />
-            <Marker
-              coordinate={feature.coords[0]}
-              tappable
-              onPress={() => handlePress(feature)}
-            >
-              <FeatureLabel feature={feature} isSelected={isSelected} />
-            </Marker>
+            {labelCoord ? (
+              <Marker
+                coordinate={labelCoord}
+                tappable
+                onPress={() => handlePress(feature)}
+              >
+                <FeatureLabel feature={feature} isSelected={isSelected} />
+              </Marker>
+            ) : null}
           </View>
         );
       })}
@@ -101,37 +169,49 @@ export default function GeoMapView({ rivers, onFeaturePress, selectedFeatureId }
 }
 
 const styles = StyleSheet.create({
+  map: {
+    width: "100%",
+    height: "100%",
+  },
   labelContainer: {
-    backgroundColor: "rgba(255, 255, 255, 0.9)",
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.1)",
-    alignSelf: "flex-start",
-    minWidth: 60,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    paddingVertical: 3.5,
+    paddingHorizontal: 7,
+    borderRadius: 8,
+    borderWidth: 1,
     ...Platform.select({
       ios: {
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
-        shadowRadius: 2,
+        shadowOpacity: 0.35,
+        shadowRadius: 3,
       },
-      android: { elevation: 3 },
+      android: {
+        elevation: 4,
+      },
     }),
   },
   selectedLabelContainer: {
     borderColor: Colors.accent,
-    borderWidth: 2,
-    backgroundColor: "#FFFFFF",
-    transform: [{ scale: 1.1 }],
+    borderWidth: 1.5,
+    transform: [{ scale: 1.08 }],
+    ...Platform.select({
+      android: {
+        elevation: 6,
+      },
+    }),
+  },
+  labelIndicatorDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
   },
   labelText: {
-    fontSize: 8,
-    fontWeight: "800",
-    textAlign: "center",
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.2,
     includeFontPadding: false,
   },
 });

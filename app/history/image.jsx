@@ -23,6 +23,7 @@ import useHistoryImageTheory from "../../src/hooks/useHistoryImageTheory";
 
 import Colors from "../../constants/Colors";
 import { openSubjectResult } from "../../lib/subjectNavigation";
+import { setPendingHistoryImage } from "../../lib/pendingHistoryImage";
 
 const MAX_IMAGES = 1;
 
@@ -116,6 +117,10 @@ export default function HistoryImageScreen() {
             response?.answer ||
             response?.result ||
             "No answer generated";
+
+          if (images[0]?.uri) {
+            setPendingHistoryImage(images[0].uri);
+          }
 
           openSubjectResult(router, {
             pathname: "/history/solution",

@@ -1,7 +1,7 @@
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
-  Image,
   Platform,
   ScrollView,
   StyleSheet,
@@ -17,6 +17,7 @@ import SubjectResultActions from "../../components/shared/SubjectResultActions";
 import SectionCard from "../../components/shared/SectionCard";
 import Colors from "../../constants/Colors";
 import { backToSubjectHub } from "../../lib/subjectNavigation";
+import { getPendingHistoryImage } from "../../lib/pendingHistoryImage";
 
 export default function HistorySolutionScreen() {
   const router = useRouter();
@@ -39,14 +40,16 @@ export default function HistorySolutionScreen() {
   const sourceUriParam = Array.isArray(sourceImageUri)
     ? sourceImageUri[0]
     : sourceImageUri;
-  let inputImageUri = "";
+  let decodedParamUri = "";
   if (typeof sourceUriParam === "string" && sourceUriParam.length > 0) {
     try {
-      inputImageUri = decodeURIComponent(sourceUriParam);
+      decodedParamUri = decodeURIComponent(sourceUriParam);
     } catch {
-      inputImageUri = sourceUriParam;
+      decodedParamUri = sourceUriParam;
     }
   }
+
+  const inputImageUri = getPendingHistoryImage() || decodedParamUri;
 
   // 🔥 SAFE ANSWER FIX
   const cleanAnswer =
@@ -103,7 +106,8 @@ export default function HistorySolutionScreen() {
                 <Image
                   source={{ uri: inputImageUri }}
                   style={styles.sourceImage}
-                  resizeMode="contain"
+                  contentFit="contain"
+                  transition={200}
                   accessibilityRole="image"
                   accessibilityLabel="Uploaded source image for this answer"
                 />
@@ -136,7 +140,7 @@ export default function HistorySolutionScreen() {
 const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: 22,
-    paddingBottom: 36,
+    paddingBottom: 120,
     paddingTop: 8,
   },
 

@@ -2,7 +2,15 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import GeoAnswerCard from "../../components/geography/GeoAnswerCard";
 import GeoFeatureModal from "../../components/geography/GeoFeatureModal";
@@ -232,10 +240,16 @@ Structure exactly as four parts, written as a proper exam-style answer worth 4 m
     >
       <AppDecor />
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scroll}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={styles.scroll}
+          >
           <ScreenHeader
             onBack={() => router.back()}
             title="Geography - Maps"
@@ -310,7 +324,11 @@ Structure exactly as four parts, written as a proper exam-style answer worth 4 m
             icon="map-search-outline"
             style={styles.mainCard}
           >
-            <GeoInput compact onSubmit={handleSubmit} />
+            <GeoInput
+              compact
+              onSubmit={handleSubmit}
+              onFocus={() => setShowGuidelines(false)}
+            />
           </SectionCard>
 
           {isLoading && showResult && (
@@ -399,6 +417,7 @@ Structure exactly as four parts, written as a proper exam-style answer worth 4 m
             )
           )}
         </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
 
       <GeoFeatureModal
@@ -415,7 +434,7 @@ Structure exactly as four parts, written as a proper exam-style answer worth 4 m
 const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: 22,
-    paddingBottom: 36,
+    paddingBottom: 130,
     paddingTop: 8,
   },
   mainCard: {
@@ -444,10 +463,10 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   mapShell: {
-    height: 300,
-    borderRadius: 16,
+    height: 340,
+    borderRadius: 20,
     overflow: "hidden",
-    marginBottom: 12,
+    marginBottom: 16,
     borderWidth: 1,
     borderColor: Colors.cardBorder,
   },
