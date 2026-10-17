@@ -95,8 +95,11 @@ export default function SignUpScreen() {
         });
       },
       onError: (err) => {
-        // Extract error message from Axios response
-        const msg = err.response?.data?.message || "Something went wrong. Please try again.";
+        const msg =
+          err.response?.data?.message ||
+          (err.code === "ECONNABORTED"
+            ? "Connection timed out. Check your server connection."
+            : err.message || "Something went wrong. Please try again.");
         setServerError(msg);
       }
     });
