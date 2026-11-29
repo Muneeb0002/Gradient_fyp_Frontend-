@@ -13,11 +13,13 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import InputField from "../../components/auth/InputField";
 import PrimaryButton from "../../components/auth/PrimaryButton";
 import AppDecor from "../../components/shared/AppDecor";
 import Colors from "../../constants/Colors";
 import { setPendingSignup } from "../../lib/pendingSignup";
+import { useGoogleSignInFlow } from "../../src/hooks/useGoogleSignInFlow.js";
 import { useScrollFieldIntoView } from "../../src/hooks/useScrollFieldIntoView.js";
 import { useSignup } from "../../src/hooks/useSignup.js";
 
@@ -29,6 +31,7 @@ export default function SignUpScreen() {
 
   // React Query Hook
   const { mutate, isPending } = useSignup();
+  const { isGooglePending, startGoogleSignIn } = useGoogleSignInFlow();
 
   // Form State
   const [formData, setFormData] = useState({
@@ -49,6 +52,7 @@ export default function SignUpScreen() {
   const { scrollRef, fieldWrapRef, onScroll, scrollFieldIntoView } = useScrollFieldIntoView();
 
   const handleSignup = () => {
+    if (isPending || isGooglePending) return;
     const { firstName, lastName, email, password } = formData;
     setServerError("");
 
@@ -252,6 +256,18 @@ export default function SignUpScreen() {
                 <PrimaryButton
                   title={isPending ? <ActivityIndicator color={Colors.white} /> : "Create Account"}
                   handlePress={handleSignup}
+                  disabled={isPending || isGooglePending}
+                />
+
+                <GoogleSignInButton
+                  title="Continue with Google"
+                  handlePress={() => {
+                    setServerError("");
+                    void startGoogleSignIn({
+                      onError: (msg) => setServerError(msg),
+                    });
+                  }}
+                  isLoading={isGooglePending}
                   disabled={isPending}
                 />
               </View>
@@ -261,7 +277,7 @@ export default function SignUpScreen() {
             <Pressable 
                 onPress={() => router.push("/auth/login")} 
                 style={{ marginTop: 24, alignItems: "center" }}
-                disabled={isPending}
+                disabled={isPending || isGooglePending}
             >
               <Text style={{ color: Colors.textSecondary }}>
                 Already have an account?{" "}

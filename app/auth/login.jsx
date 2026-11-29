@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useScrollFieldIntoView } from "../../src/hooks/useScrollFieldIntoView.js";
 import {
-  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import InputField from "../../components/auth/InputField";
 import PrimaryButton from "../../components/auth/PrimaryButton";
 import AppDecor from "../../components/shared/AppDecor";
@@ -25,6 +25,7 @@ import {
   persistPortalLogin,
 } from "../../lib/completePortalLogin";
 import { matchPortalLogin } from "../../lib/portalAuth";
+import { useGoogleSignInFlow } from "../../src/hooks/useGoogleSignInFlow.js";
 import { useLogin } from "../../src/hooks/useLogin.js";
 
 export default function LoginScreen() {
@@ -38,12 +39,28 @@ export default function LoginScreen() {
   });
 
   const { mutate, isPending } = useLogin();
+  const { isGooglePending, startGoogleSignIn } = useGoogleSignInFlow();
   const [errors, setErrors] = useState({ email: "", password: "" });
   const [serverError, setServerError] = useState("");
   const [errorModal, setErrorModal] = useState(null);
   const { scrollRef, fieldWrapRef, onScroll, scrollFieldIntoView } = useScrollFieldIntoView();
 
+  const handleGoogleLogin = () => {
+    setServerError("");
+    setErrorModal(null);
+    void startGoogleSignIn({
+      onError: (errorMsg) => {
+        setServerError(errorMsg);
+        setErrorModal({
+          title: "Google sign-in failed",
+          message: errorMsg,
+        });
+      },
+    });
+  };
+
   const handleLogin = () => {
+    if (isPending || isGooglePending) return;
     const { email, password } = formData;
 
     setServerError("");
@@ -252,16 +269,16 @@ export default function LoginScreen() {
               <PrimaryButton
                 title={isPending ? "Logging in..." : "Login"}
                 handlePress={handleLogin}
-                disabled={isPending}
+                disabled={isPending || isGooglePending}
+                isLoading={isPending}
               />
 
-              {isPending && (
-                <ActivityIndicator
-                  color={Colors.accent}
-                  size="small"
-                  style={{ marginTop: 16 }}
-                />
-              )}
+              <GoogleSignInButton
+                title="Continue with Google"
+                handlePress={handleGoogleLogin}
+                isLoading={isGooglePending}
+                disabled={isPending}
+              />
 
               <View style={{ flexDirection: "row", justifyContent: "center", marginTop: 24 }}>
                 <Text style={{ color: Colors.textSecondary }}>
