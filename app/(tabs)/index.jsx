@@ -1,13 +1,14 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   Platform,
-  Pressable, ScrollView,
+  ScrollView,
   StyleSheet,
-  Text, View,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import RecentActivityHome from "../../components/activity/RecentActivityHome";
@@ -17,12 +18,11 @@ import AppDecor from "../../components/shared/AppDecor";
 import SectionHeading from "../../components/shared/SectionHeading";
 import SubjectCard from "../../components/shared/SubjectCard";
 import ThemedConfirmModal from "../../components/shared/ThemedConfirmModal";
-import Colors from "../../constants/Colors";
 import { getProfile } from "../../lib/storage";
 import useChatHistory from "../../src/hooks/useChatHistory";
 import useExitOnBack from "../../src/hooks/useExitOnBack";
 import { useNotifications } from "../../src/hooks/useNotifications";
-
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function HomeTab() {
   const router = useRouter();
@@ -30,12 +30,15 @@ export default function HomeTab() {
   const authMessage = params?.authMessage;
   const [displayName, setDisplayName] = useState("Student");
   const [showNotifModal, setShowNotifModal] = useState(false);
-  const [showBanner, setShowBanner] = useState(Boolean(authMessage));
+  const [dismissedMsg, setDismissedMsg] = useState(null);
+  const showBanner = Boolean(authMessage) && dismissedMsg !== authMessage;
   const { exitVisible, setExitVisible, confirmExit } = useExitOnBack(true);
+
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
 
   const { data: count, isLoading, isError } = useChatHistory();
   const { unreadCount } = useNotifications();
-
 
   useFocusEffect(
     useCallback(() => {
@@ -46,16 +49,14 @@ export default function HomeTab() {
   );
 
   useEffect(() => {
-    setShowBanner(Boolean(authMessage));
     if (!authMessage) return;
-    const t = setTimeout(() => setShowBanner(false), 2600);
+    const t = setTimeout(() => setDismissedMsg(authMessage), 2600);
     return () => clearTimeout(t);
   }, [authMessage]);
 
-
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -81,7 +82,6 @@ export default function HomeTab() {
           ) : null}
 
           {/* Top Row: greeting + actions (NO settings icon here anymore) */}
-
           <View style={styles.topRow}>
             <View>
               <Text style={styles.hello}>Hello,</Text>
@@ -97,12 +97,14 @@ export default function HomeTab() {
 
           {/* Stats card */}
           <LinearGradient
-            colors={["rgba(63,183,168,0.25)", "rgba(79,209,197,0.06)"]}
-            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={styles.statCard}>
+            colors={[colors.accentGradientStart, colors.accentGradientEnd]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.statCard}
+          >
             <View style={styles.statInner}>
               <View style={styles.statIcon}>
-                <MaterialCommunityIcons name="chart-box-outline" size={26} color={Colors.accent} />
+                <MaterialCommunityIcons name="chart-box-outline" size={26} color={colors.accent} />
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Text style={styles.statLabel}>Total questions asked</Text>
@@ -114,7 +116,7 @@ export default function HomeTab() {
                   ) : isError ? (
                     "0"
                   ) : (
-                    count?.count ?? 0  // Implies: count object ke andar se 'count' nikal lo
+                    count?.count ?? 0
                   )}
                 </Text>
               </View>
@@ -142,15 +144,18 @@ export default function HomeTab() {
           <RecentActivityHome />
 
           {/* Replay Intro Tour */}
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => router.push("/onboarding")}
-            style={({ pressed }) => [styles.tourBtn, pressed && { opacity: 0.88 }]}
+            style={{ marginTop: 20 }}
           >
-            <View style={styles.tourBtnInner}>
-              <MaterialCommunityIcons name="play-circle-outline" size={22} color={Colors.accent} />
-              <Text style={styles.tourBtnText}>Replay intro tour</Text>
+            <View style={styles.tourBtn}>
+              <View style={styles.tourBtnInner}>
+                <MaterialCommunityIcons name="play-circle-outline" size={22} color={colors.accent} />
+                <Text style={styles.tourBtnText}>Replay intro tour</Text>
+              </View>
             </View>
-          </Pressable>
+          </TouchableOpacity>
         </ScrollView>
 
         {/* Notifications Modal */}
@@ -163,48 +168,85 @@ export default function HomeTab() {
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 110 },
-  banner: { marginBottom: 16, padding: 14, borderRadius: 18, backgroundColor: "rgba(79,209,197,0.12)", borderWidth: 1, borderColor: "rgba(79,209,197,0.35)" },
-  bannerText: { color: Colors.accent, fontWeight: "800" },
-  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 22, paddingTop: 8 },
-  hello: { color: Colors.textSecondary, fontSize: 13, fontWeight: "600" },
-  name: { color: Colors.accent, fontWeight: "800", fontSize: 22, marginTop: 2, maxWidth: 200 },
-  actions: { flexDirection: "row", gap: 8 },
-  iconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: Colors.surfaceAlt, borderWidth: 1, borderColor: Colors.cardBorder, alignItems: "center", justifyContent: "center" },
-  statCard: { borderRadius: 22, padding: 2, marginBottom: 24, ...Platform.select({ ios: { shadowColor: Colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 12 }, android: { elevation: 6 } }) },
-  statInner: { flexDirection: "row", alignItems: "center", backgroundColor: Colors.surface, borderRadius: 20, padding: 16 },
-  statIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: Colors.surfaceAlt, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: Colors.cardBorder },
-  statLabel: { color: Colors.textSecondary, fontSize: 13 },
-  statNum: { color: Colors.white, fontSize: 32, fontWeight: "800", marginTop: 4 },
-  statBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: Colors.surfaceAlt, borderWidth: 1, borderColor: Colors.cardBorder, marginLeft: 10 },
-  statBadgeTxt: { color: Colors.textMuted, fontSize: 11, fontWeight: "700" },
-  sectionHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    marginLeft: 8,
-    flex: 1,
-    color: Colors.accent,
-    fontSize: 17,
-    fontWeight: "800",
-  },
-  viewAllBtn: { paddingVertical: 4, paddingHorizontal: 8 },
-  viewAllText: { color: Colors.textMuted, fontSize: 13, fontWeight: "700" },
-  subjectGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
-  recentCard: { borderRadius: 20, padding: 16, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.cardBorder },
-  recentRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
-  dot: { width: 4, height: 28, borderRadius: 2, marginRight: 12 },
-  recentText: { flex: 1, color: Colors.white, fontSize: 15, lineHeight: 22, fontWeight: "500" },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", paddingHorizontal: 24 },
-  modal: { borderRadius: 22, padding: 18, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.cardBorder },
-  modalTitle: { color: Colors.white, fontSize: 22, fontWeight: "800" },
-  modalText: { color: Colors.textSecondary, fontSize: 15, lineHeight: 22, marginTop: 8 },
-  btnCancel: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.cardBorder, backgroundColor: Colors.surfaceAlt },
-  btnDanger: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.primaryDark, backgroundColor: Colors.primary },
-  tourBtn: { marginTop: 20, borderRadius: 16, borderWidth: 1, borderColor: Colors.cardBorder, backgroundColor: Colors.surfaceAlt, overflow: "hidden" },
-  tourBtnInner: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 14, paddingHorizontal: 16 },
-  tourBtnText: { marginLeft: 10, color: Colors.accent, fontSize: 15, fontWeight: "700" },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 110 },
+    banner: {
+      marginBottom: 16,
+      padding: 14,
+      borderRadius: 18,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    bannerText: { color: colors.accent, fontWeight: "800" },
+    topRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 22,
+      paddingTop: 8,
+    },
+    hello: { color: colors.textSecondary, fontSize: 13, fontWeight: "600" },
+    name: { color: colors.accent, fontWeight: "800", fontSize: 22, marginTop: 2, maxWidth: 200 },
+    actions: { flexDirection: "row", gap: 8 },
+    statCard: {
+      borderRadius: 22,
+      padding: 2,
+      marginBottom: 24,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.16,
+          shadowRadius: 12,
+        },
+        android: { elevation: 4 },
+      }),
+    },
+    statInner: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: 16,
+    },
+    statIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    statLabel: { color: colors.textSecondary, fontSize: 13 },
+    statNum: { color: colors.textPrimary, fontSize: 32, fontWeight: "800", marginTop: 4 },
+    statBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      marginLeft: 10,
+    },
+    statBadgeTxt: { color: colors.textMuted, fontSize: 11, fontWeight: "700" },
+    subjectGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+    tourBtn: {
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      backgroundColor: colors.surfaceAlt,
+      overflow: "hidden",
+    },
+    tourBtnInner: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+    },
+    tourBtnText: { marginLeft: 10, color: colors.accent, fontSize: 15, fontWeight: "700" },
+  });

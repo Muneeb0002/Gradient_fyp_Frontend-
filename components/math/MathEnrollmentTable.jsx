@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
-import Colors from "../../constants/Colors";
+import { useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function MathEnrollmentTable({ rows }) {
+  const styles = useThemedStyles(makeStyles);
   if (!rows?.length) return null;
 
   return (
@@ -27,48 +28,49 @@ export default function MathEnrollmentTable({ rows }) {
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { marginTop: 4 },
-  label: {
-    color: Colors.accent,
-    fontSize: 11,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-    marginBottom: 10,
-  },
-  table: {
-    borderRadius: 14,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  row: {
-    flexDirection: "row",
-    backgroundColor: Colors.surfaceAlt,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.cardBorder,
-  },
-  headerRow: {
-    backgroundColor: "rgba(79, 209, 197, 0.12)",
-  },
-  cell: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    color: Colors.textPrimary,
-    fontSize: 14,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  cellSchool: {
-    flex: 1.2,
-    textAlign: "left",
-  },
-  headerText: {
-    color: Colors.accent,
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    wrap: { marginTop: 4 },
+    label: {
+      color: colors.accent,
+      fontSize: 11,
+      fontWeight: "800",
+      textTransform: "uppercase",
+      letterSpacing: 0.6,
+      marginBottom: 10,
+    },
+    table: {
+      borderRadius: 14,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    row: {
+      flexDirection: "row",
+      backgroundColor: colors.surfaceAlt,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.cardBorder,
+    },
+    headerRow: {
+      backgroundColor: colors.accentSoft,
+    },
+    cell: {
+      flex: 1,
+      paddingVertical: 12,
+      paddingHorizontal: 10,
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "700",
+      textAlign: "center",
+    },
+    cellSchool: {
+      flex: 1.2,
+      textAlign: "left",
+    },
+    headerText: {
+      color: colors.accent,
+      fontSize: 12,
+      fontWeight: "800",
+      textTransform: "uppercase",
+    },
+  });

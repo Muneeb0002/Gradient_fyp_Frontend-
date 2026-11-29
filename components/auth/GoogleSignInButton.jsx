@@ -1,7 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import Colors from "../../constants/Colors";
 import Typography from "../../constants/Typography";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 function GoogleLogoIcon({ size = 20 }) {
   return (
@@ -33,6 +33,8 @@ export default function GoogleSignInButton({
   disabled = false,
   showDivider = true,
 }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const isDisabled = disabled || isLoading;
 
   return (
@@ -45,71 +47,66 @@ export default function GoogleSignInButton({
         </View>
       ) : null}
 
-      <Pressable
+      <TouchableOpacity
+        activeOpacity={0.85}
         onPress={handlePress}
         disabled={isDisabled}
-        style={({ pressed }) => [
-          styles.button,
-          pressed && !isDisabled ? styles.buttonPressed : null,
-          isDisabled ? styles.buttonDisabled : null,
-        ]}
       >
-        {isLoading ? (
-          <ActivityIndicator color={Colors.accent} size="small" />
-        ) : (
-          <View style={styles.contentRow}>
-            <GoogleLogoIcon size={20} />
-            <Text style={styles.label}>{title}</Text>
-          </View>
-        )}
-      </Pressable>
+        <View style={[styles.button, isDisabled && styles.buttonDisabled]}>
+          {isLoading ? (
+            <ActivityIndicator color={colors.accent} size="small" />
+          ) : (
+            <View style={styles.contentRow}>
+              <GoogleLogoIcon size={20} />
+              <Text style={styles.label}>{title}</Text>
+            </View>
+          )}
+        </View>
+      </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 16,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.cardBorder,
-  },
-  dividerText: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-    marginHorizontal: 12,
-  },
-  button: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    paddingVertical: 15,
-    paddingHorizontal: 20,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonPressed: {
-    opacity: 0.85,
-  },
-  buttonDisabled: {
-    opacity: 0.65,
-  },
-  contentRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  label: {
-    color: Colors.textPrimary,
-    ...Typography.button,
-  },
-});
-
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    dividerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginVertical: 16,
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: colors.cardBorder,
+    },
+    dividerText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "700",
+      letterSpacing: 0.8,
+      marginHorizontal: 12,
+    },
+    button: {
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      paddingVertical: 15,
+      paddingHorizontal: 20,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    buttonDisabled: {
+      opacity: 0.65,
+    },
+    contentRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+    },
+    label: {
+      color: colors.textPrimary,
+      ...Typography.button,
+    },
+  });

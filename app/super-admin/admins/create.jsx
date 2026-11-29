@@ -7,7 +7,6 @@ import PortalPageHeader from "../../../components/admin/PortalPageHeader";
 import InputField from "../../../components/auth/InputField";
 import PrimaryButton from "../../../components/auth/PrimaryButton";
 import SectionCard from "../../../components/shared/SectionCard";
-import Colors from "../../../constants/Colors";
 import {
   validatePortalAdminEmail,
   validatePortalAdminName,
@@ -17,11 +16,15 @@ import usePortalAlert from "../../../src/hooks/usePortalAlert";
 
 
 import { useCreateAdmin } from "../../../src/hooks/useFetchAdminUsers";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
 const STEPS = ["Identity", "Credentials", "Review"];
 
 export default function CreateAdminScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
+  const reviewStyles = useThemedStyles(makeReviewStyles);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
     firstName: "",
@@ -111,7 +114,7 @@ export default function CreateAdminScreen() {
         title="Create administrator"
         subtitle="Step-by-step onboarding"
         icon="account-plus"
-        accent={Colors.accent}
+        accent={colors.accent}
         onBack={() => router.back()}
       />
 
@@ -205,9 +208,9 @@ export default function CreateAdminScreen() {
 
       {step === 2 ? (
         <SectionCard label="Review" icon="clipboard-check-outline">
-          <ReviewRow icon="account" label="Name" value={`${form.firstName} ${form.lastName}`} />
-          <ReviewRow icon="email-outline" label="Email" value={form.email} />
-          <ReviewRow icon="key-outline" label="Password" value="••••••••" />
+          <ReviewRow icon="account" label="Name" value={`${form.firstName} ${form.lastName}`} colors={colors} reviewStyles={reviewStyles} />
+          <ReviewRow icon="email-outline" label="Email" value={form.email} colors={colors} reviewStyles={reviewStyles} />
+          <ReviewRow icon="key-outline" label="Password" value="••••••••" colors={colors} reviewStyles={reviewStyles} />
         </SectionCard>
       ) : null}
 
@@ -236,10 +239,10 @@ export default function CreateAdminScreen() {
   );
 }
 
-function ReviewRow({ icon, label, value }) {
+function ReviewRow({ icon, label, value, colors, reviewStyles }) {
   return (
     <View style={reviewStyles.row}>
-      <MaterialCommunityIcons name={icon} size={20} color={Colors.accent} />
+      <MaterialCommunityIcons name={icon} size={20} color={colors.accent} />
       <View style={reviewStyles.text}>
         <Text style={reviewStyles.label}>{label}</Text>
         <Text style={reviewStyles.value}>{value}</Text>
@@ -248,66 +251,68 @@ function ReviewRow({ icon, label, value }) {
   );
 }
 
-const reviewStyles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.cardBorder,
-  },
-  text: { marginLeft: 12, flex: 1 },
-  label: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    textTransform: "uppercase",
-  },
-  value: {
-    color: Colors.white,
-    marginTop: 2,
-    fontSize: 15,
-    fontWeight: "600",
-  },
-});
+const makeReviewStyles = (colors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.cardBorder,
+    },
+    text: { marginLeft: 12, flex: 1 },
+    label: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: "700",
+      textTransform: "uppercase",
+    },
+    value: {
+      color: colors.textPrimary,
+      marginTop: 2,
+      fontSize: 15,
+      fontWeight: "600",
+    },
+  });
 
-const styles = StyleSheet.create({
-  stepper: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 20,
-    paddingHorizontal: 4,
-  },
-  stepItem: { alignItems: "center", flex: 1 },
-  stepDot: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  stepDotActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
-  },
-  stepNum: { color: Colors.textMuted, fontWeight: "800", fontSize: 13 },
-  stepNumActive: { color: Colors.white },
-  stepLabel: {
-    color: Colors.textMuted,
-    fontSize: 10,
-    marginTop: 6,
-    fontWeight: "600",
-  },
-  stepLabelActive: { color: Colors.accent },
-  hint: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 4,
-    fontWeight: "500",
-  },
-  actions: { marginTop: 8, gap: 0 },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    stepper: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      marginBottom: 20,
+      paddingHorizontal: 4,
+    },
+    stepItem: { alignItems: "center", flex: 1 },
+    stepDot: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    stepDotActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primaryDark,
+    },
+    stepNum: { color: colors.textMuted, fontWeight: "800", fontSize: 13 },
+    stepNumActive: { color: colors.buttonText },
+    stepLabel: {
+      color: colors.textMuted,
+      fontSize: 10,
+      marginTop: 6,
+      fontWeight: "600",
+    },
+    stepLabelActive: { color: colors.accent },
+    hint: {
+      color: colors.textMuted,
+      fontSize: 12,
+      lineHeight: 18,
+      marginTop: 4,
+      fontWeight: "500",
+    },
+    actions: { marginTop: 8, gap: 0 },
+  });

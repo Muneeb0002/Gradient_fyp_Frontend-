@@ -9,6 +9,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -16,19 +17,20 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import InputField from "../../components/auth/InputField";
 import PrimaryButton from "../../components/auth/PrimaryButton";
 import AppDecor from "../../components/shared/AppDecor";
-import Colors from "../../constants/Colors";
 import { clearPendingSignup, getPendingSignup } from "../../lib/pendingSignup";
 import { saveProfile } from "../../lib/storage";
 import { useVerifyOtp } from "../../src/hooks/useVerifyOtp.js";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function SignupOtpScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const emailParam = typeof params.email === "string" ? params.email : params.email?.[0] || "";
 
-  // SIRF verify hook use karein, signup hook ki yahan zaroorat nahi
   const { mutate: verifyMutate, isPending } = useVerifyOtp();
-  
+
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState("");
   const [serverError, setServerError] = useState("");
@@ -60,21 +62,18 @@ export default function SignupOtpScreen() {
       return;
     }
 
-    // Ab mutate function call karein verification ke liye
     verifyMutate(
       {
-        email: pending.email, // Backend expects email and otp
+        email: pending.email,
         otp: otp,
       },
       {
         onSuccess: async (data) => {
-          // data.user humein backend se mil raha hai (Success Body check karein)
           const fullName = `${data.user.firstName} ${data.user.lastName}`.trim();
-          
+
           await saveProfile({ displayName: fullName, email: data.user.email });
           clearPendingSignup();
-          
-          // Redirect to onboarding
+
           router.replace({
             pathname: "/onboarding",
             params: { authMessage: `Welcome ${data.user.firstName}!` },
@@ -90,7 +89,6 @@ export default function SignupOtpScreen() {
 
   const handleResend = () => {
     Alert.alert("Resend code", "OTP resent to your email.");
-    // Yahan aap resend API call kar sakte hain future mein
   };
 
   const handleBack = () => {
@@ -102,7 +100,7 @@ export default function SignupOtpScreen() {
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -113,47 +111,25 @@ export default function SignupOtpScreen() {
         >
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48 }}
+            contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <Pressable onPress={handleBack} style={{ marginBottom: 16 }}>
-              <Ionicons name="arrow-back" size={24} color={Colors.white} />
+            <Pressable onPress={handleBack} style={styles.backBtn}>
+              <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
             </Pressable>
 
-            <View style={{ alignItems: "center", marginBottom: 24 }}>
-              <View
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 16,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: 16,
-                  backgroundColor: "rgba(79, 209, 197, 0.15)",
-                }}
-              >
-                <Ionicons name="mail-outline" size={32} color={Colors.accent} />
+            <View style={styles.header}>
+              <View style={styles.iconBox}>
+                <Ionicons name="mail-outline" size={32} color={colors.accent} />
               </View>
-              <Text style={{ color: Colors.accent, fontSize: 24, fontWeight: "700", textAlign: "center" }}>
-                Check your email
-              </Text>
-              <Text
-                style={{ color: Colors.textSecondary, fontSize: 16, textAlign: "center", marginTop: 8, paddingHorizontal: 8, lineHeight: 24 }}
-              >
+              <Text style={styles.title}>Check your email</Text>
+              <Text style={styles.subtitle}>
                 We sent a 6-digit code to{" "}
-                <Text style={{ color: Colors.white, fontWeight: "700" }}>{displayEmail}</Text>.
+                <Text style={styles.emailHighlight}>{displayEmail}</Text>.
               </Text>
             </View>
 
-            <View
-              style={{
-                backgroundColor: Colors.surface,
-                borderWidth: 1,
-                borderColor: Colors.cardBorder,
-                padding: 20,
-                borderRadius: 24,
-              }}
-            >
+            <View style={styles.card}>
               <InputField
                 label="Verification code"
                 placeholder="000000"
@@ -170,9 +146,7 @@ export default function SignupOtpScreen() {
               />
 
               {serverError ? (
-                <Text style={{ color: Colors.danger, fontWeight: "700", marginBottom: 10, textAlign: 'center' }}>
-                  {serverError}
-                </Text>
+                <Text style={styles.serverError}>{serverError}</Text>
               ) : null}
 
               <PrimaryButton
@@ -181,10 +155,16 @@ export default function SignupOtpScreen() {
                 disabled={isPending}
               />
 
-              {isPending && <ActivityIndicator color={Colors.accent} size="small" style={{ marginTop: 16 }} />}
+              {isPending && (
+                <ActivityIndicator color={colors.accent} size="small" style={{ marginTop: 16 }} />
+              )}
 
-              <Pressable onPress={handleResend} style={{ marginTop: 24, alignItems: "center", paddingVertical: 8 }} disabled={isPending}>
-                <Text style={{ color: Colors.primary, fontWeight: "600" }}>Resend code</Text>
+              <Pressable
+                onPress={handleResend}
+                style={styles.resendWrap}
+                disabled={isPending}
+              >
+                <Text style={styles.resendText}>Resend code</Text>
               </Pressable>
             </View>
           </ScrollView>
@@ -193,3 +173,44 @@ export default function SignupOtpScreen() {
     </LinearGradient>
   );
 }
+
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scrollContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48 },
+    backBtn: { marginBottom: 16 },
+    header: { alignItems: "center", marginBottom: 24 },
+    iconBox: {
+      width: 64,
+      height: 64,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 16,
+      backgroundColor: colors.accentSoft,
+    },
+    title: { color: colors.accent, fontSize: 24, fontWeight: "700", textAlign: "center" },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: 16,
+      textAlign: "center",
+      marginTop: 8,
+      paddingHorizontal: 8,
+      lineHeight: 24,
+    },
+    emailHighlight: { color: colors.textPrimary, fontWeight: "700" },
+    card: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      padding: 20,
+      borderRadius: 24,
+    },
+    serverError: {
+      color: colors.danger,
+      fontWeight: "700",
+      marginBottom: 10,
+      textAlign: "center",
+    },
+    resendWrap: { marginTop: 24, alignItems: "center", paddingVertical: 8 },
+    resendText: { color: colors.primary, fontWeight: "600" },
+  });

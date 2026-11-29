@@ -7,11 +7,11 @@ import MathImageStepList from "../../components/math/MathImageStepList";
 import MathSvgPreview from "../../components/math/MathSvgPreview";
 import AppDecor from "../../components/shared/AppDecor";
 import ScreenHeader from "../../components/shared/ScreenHeader";
-import SubjectResultActions from "../../components/shared/SubjectResultActions";
 import SectionCard from "../../components/shared/SectionCard";
-import Colors from "../../constants/Colors";
-import { backToSubjectHub } from "../../lib/subjectNavigation";
+import SubjectResultActions from "../../components/shared/SubjectResultActions";
 import { formatRawQuestion } from "../../lib/mathQuestionText";
+import { backToSubjectHub } from "../../lib/subjectNavigation";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 function decodeUriParam(value) {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -25,12 +25,13 @@ function decodeUriParam(value) {
 
 export default function MathsImageSolutionScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const { sourceImageUri, apiData, inputPath } = useLocalSearchParams();
   const rawInput = Array.isArray(inputPath) ? inputPath[0] : inputPath;
   const returnInput =
     typeof rawInput === "string" && rawInput.length ? rawInput : "/maths/image-question";
 
-  // ✅ Fallback validation agar galti se data na aaye to screen crash na ho
   let data = null;
   try {
     if (apiData) {
@@ -45,13 +46,11 @@ export default function MathsImageSolutionScreen() {
   if (!data) {
     return (
       <LinearGradient
-        colors={[Colors.backgroundStart, Colors.backgroundEnd]}
+        colors={[colors.backgroundStart, colors.backgroundEnd]}
         style={styles.flex1}
       >
         <SafeAreaView style={[styles.flex1, { justifyContent: "center", alignItems: "center" }]}>
-          <Text style={{ color: Colors.white, fontSize: 16, fontWeight: "700" }}>
-            No solution data available.
-          </Text>
+          <Text style={styles.emptyText}>No solution data available.</Text>
         </SafeAreaView>
       </LinearGradient>
     );
@@ -63,9 +62,9 @@ export default function MathsImageSolutionScreen() {
   return (
     <LinearGradient
       colors={[
-        Colors.backgroundStart,
-        Colors.backgroundMiddle,
-        Colors.backgroundEnd,
+        colors.backgroundStart,
+        colors.backgroundMiddle,
+        colors.backgroundEnd,
       ]}
       style={styles.flex1}
     >
@@ -137,7 +136,7 @@ export default function MathsImageSolutionScreen() {
           </SectionCard>
 
           <LinearGradient
-            colors={[Colors.primaryDark, Colors.primary]}
+            colors={[colors.primaryDark, colors.primary]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.answerStrip}
@@ -159,60 +158,66 @@ export default function MathsImageSolutionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex1: {
-    flex: 1,
-  },
-  scroll: { paddingHorizontal: 22, paddingBottom: 36, paddingTop: 8 },
-  sectionGap: { height: 14 },
-  metaStrip: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 14,
-    paddingHorizontal: 4,
-  },
-  metaText: {
-    color: Colors.accent,
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  metaSub: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  sourceImage: {
-    width: "100%",
-    height: 220,
-    borderRadius: 16,
-    backgroundColor: Colors.surfaceAlt,
-  },
-  bodyText: {
-    color: Colors.textPrimary,
-    fontSize: 15,
-    lineHeight: 24,
-    fontWeight: "600",
-  },
-  bodyTextMuted: {
-    color: Colors.textSecondary,
-    fontSize: 15,
-    lineHeight: 24,
-    fontWeight: "600",
-  },
-  answerStrip: { marginTop: 20, borderRadius: 18, padding: 18 },
-  answerLabel: {
-    color: "rgba(255,255,255,0.85)",
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 1,
-    textTransform: "uppercase",
-  },
-  answerValue: {
-    color: Colors.white,
-    fontSize: 20,
-    fontWeight: "800",
-    marginTop: 8,
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    flex1: {
+      flex: 1,
+    },
+    emptyText: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: "700",
+    },
+    scroll: { paddingHorizontal: 22, paddingBottom: 36, paddingTop: 8 },
+    sectionGap: { height: 14 },
+    metaStrip: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 14,
+      paddingHorizontal: 4,
+    },
+    metaText: {
+      color: colors.accent,
+      fontSize: 13,
+      fontWeight: "800",
+    },
+    metaSub: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "700",
+    },
+    sourceImage: {
+      width: "100%",
+      height: 220,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceAlt,
+    },
+    bodyText: {
+      color: colors.textPrimary,
+      fontSize: 15,
+      lineHeight: 24,
+      fontWeight: "600",
+    },
+    bodyTextMuted: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      lineHeight: 24,
+      fontWeight: "600",
+    },
+    answerStrip: { marginTop: 20, borderRadius: 18, padding: 18 },
+    answerLabel: {
+      color: "rgba(255,255,255,0.85)",
+      fontSize: 12,
+      fontWeight: "800",
+      letterSpacing: 1,
+      textTransform: "uppercase",
+    },
+    answerValue: {
+      color: colors.buttonText,
+      fontSize: 20,
+      fontWeight: "800",
+      marginTop: 8,
+      fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+    },
+  });

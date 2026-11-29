@@ -1,12 +1,15 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, Text, View } from "react-native";
-import Colors from "../../constants/Colors";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function ActivityStatsBar({ count, topics }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
+
   return (
     <LinearGradient
-      colors={["rgba(63,183,168,0.22)", "rgba(79,209,197,0.06)"]}
+      colors={[colors.accentGradientStart, colors.accentGradientEnd]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.wrap}
@@ -16,7 +19,7 @@ export default function ActivityStatsBar({ count, topics }) {
           <MaterialCommunityIcons
             name="message-text-clock-outline"
             size={22}
-            color={Colors.accent}
+            color={colors.accent}
           />
           <View style={styles.statText}>
             <Text style={styles.statNum}>{count}</Text>
@@ -28,7 +31,7 @@ export default function ActivityStatsBar({ count, topics }) {
           <MaterialCommunityIcons
             name="folder-multiple-outline"
             size={22}
-            color={Colors.accent}
+            color={colors.accent}
           />
           <View style={styles.statText}>
             <Text style={styles.statNum}>{topics}</Text>
@@ -40,30 +43,31 @@ export default function ActivityStatsBar({ count, topics }) {
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { borderRadius: 20, padding: 2, marginBottom: 18 },
-  inner: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surface,
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  stat: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  statText: { flex: 1 },
-  statNum: { color: Colors.white, fontSize: 22, fontWeight: "800" },
-  statLabel: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    fontWeight: "600",
-    marginTop: 2,
-  },
-  divider: {
-    width: 1,
-    height: 40,
-    backgroundColor: Colors.cardBorder,
-    marginHorizontal: 12,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    wrap: { borderRadius: 20, padding: 2, marginBottom: 18 },
+    inner: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    stat: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+    statText: { flex: 1 },
+    statNum: { color: colors.textPrimary, fontSize: 22, fontWeight: "800" },
+    statLabel: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "600",
+      marginTop: 2,
+    },
+    divider: {
+      width: 1,
+      height: 40,
+      backgroundColor: colors.cardBorder,
+      marginHorizontal: 12,
+    },
+  });

@@ -9,10 +9,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Colors from "../../constants/Colors";
 import Typography from "../../constants/Typography";
 import { getApiErrorMessage } from "../../lib/apiErrors";
 import { useBroadcastNotification } from "../../src/hooks/useBroadcastNotification";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 import InputField from "../auth/InputField";
 import PrimaryButton from "../auth/PrimaryButton";
 import SectionCard from "../shared/SectionCard";
@@ -51,10 +51,12 @@ function formatBroadcastResult(res) {
   return details.length > 0 ? `${baseMessage}\n\n${details.join(" · ")}` : baseMessage;
 }
 
-export default function BroadcastNotificationScreen({
-  accent = Colors.primary,
-}) {
+export default function BroadcastNotificationScreen({ accent }) {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
+  const resolvedAccent = accent || colors.primary;
+
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [errors, setErrors] = useState({ title: "", body: "" });
@@ -102,11 +104,11 @@ export default function BroadcastNotificationScreen({
             title: "Broadcast failed",
             message: getApiErrorMessage(
               err,
-              "Could not send broadcast notification. Please try again.",
+              "Could not send broadcast notification. Please try again."
             ),
           });
         },
-      },
+      }
     );
   };
 
@@ -120,7 +122,7 @@ export default function BroadcastNotificationScreen({
           title="Broadcast notification"
           subtitle="Send a push alert to all registered devices"
           icon="bullhorn-outline"
-          accent={accent}
+          accent={resolvedAccent}
           onBack={() => router.back()}
         />
 
@@ -146,7 +148,7 @@ export default function BroadcastNotificationScreen({
                 if (errors.body) setErrors((prev) => ({ ...prev, body: "" }));
               }}
               placeholder="Write the announcement for all students and users..."
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={4}
               maxLength={500}
@@ -173,7 +175,7 @@ export default function BroadcastNotificationScreen({
                 <MaterialCommunityIcons
                   name="bell-outline"
                   size={15}
-                  color={Colors.accent}
+                  color={colors.accent}
                 />
               </View>
               <Text style={styles.previewAppName}>GRADIANT · now</Text>
@@ -220,80 +222,80 @@ export default function BroadcastNotificationScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  bodyGroup: {
-    marginBottom: 4,
-  },
-  bodyLabel: {
-    color: Colors.textSecondary,
-    marginBottom: 8,
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  bodyInput: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    color: Colors.textPrimary,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    fontSize: 15,
-    minHeight: 116,
-  },
-  bodyInputError: {
-    borderColor: Colors.danger,
-  },
-  errorText: {
-    color: Colors.danger,
-    fontSize: 12,
-    marginTop: 6,
-    fontWeight: "600",
-  },
-  previewSection: {
-    marginTop: 16,
-  },
-  previewCard: {
-    backgroundColor: Colors.surfaceAlt,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    padding: 14,
-  },
-  previewHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  previewBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    backgroundColor: Colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 8,
-  },
-  previewAppName: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 0.4,
-  },
-  previewTitle: {
-    color: Colors.white,
-    ...Typography.cardTitle,
-    fontSize: 15,
-    marginBottom: 4,
-  },
-  previewBody: {
-    color: Colors.textSecondary,
-    ...Typography.bodySmall,
-    lineHeight: 20,
-  },
-  submitWrap: {
-    marginTop: 20,
-  },
-});
-
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    bodyGroup: {
+      marginBottom: 4,
+    },
+    bodyLabel: {
+      color: colors.textSecondary,
+      marginBottom: 8,
+      fontSize: 14,
+      fontWeight: "500",
+    },
+    bodyInput: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      color: colors.textPrimary,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: 16,
+      fontSize: 15,
+      minHeight: 116,
+    },
+    bodyInputError: {
+      borderColor: colors.danger,
+    },
+    errorText: {
+      color: colors.danger,
+      fontSize: 12,
+      marginTop: 6,
+      fontWeight: "600",
+    },
+    previewSection: {
+      marginTop: 16,
+    },
+    previewCard: {
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      padding: 14,
+    },
+    previewHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    previewBadge: {
+      width: 24,
+      height: 24,
+      borderRadius: 8,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: 8,
+    },
+    previewAppName: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "600",
+      letterSpacing: 0.4,
+    },
+    previewTitle: {
+      color: colors.textPrimary,
+      ...Typography.cardTitle,
+      fontSize: 15,
+      marginBottom: 4,
+    },
+    previewBody: {
+      color: colors.textSecondary,
+      ...Typography.bodySmall,
+      lineHeight: 20,
+    },
+    submitWrap: {
+      marginTop: 20,
+    },
+  });

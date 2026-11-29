@@ -11,18 +11,18 @@ import AppLoader from "../../../components/shared/AppLoader";
 import ScreenHeader from "../../../components/shared/ScreenHeader";
 import SectionCard from "../../../components/shared/SectionCard";
 import ThemedMessageModal from "../../../components/shared/ThemedMessageModal";
-import Colors from "../../../constants/Colors";
 import { savePaper2Session } from "../../../lib/economicsPaper2Session";
 import { openSubjectResult } from "../../../lib/subjectNavigation";
-
-// Custom Hook Import
 import { useSubmitEconomics } from "../../../src/hooks/useEcononmicsPaper2A";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
 const MAX_IMAGES = 3;
 
 export default function EconomicsPaperTwoSectionAScreen() {
   const { mutateAsync } = useSubmitEconomics();
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [imageUris, setImageUris] = useState([]);
   const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState(null);
@@ -46,7 +46,6 @@ export default function EconomicsPaperTwoSectionAScreen() {
       return;
     }
 
-    // 🛠️ FIX: Warning hatane ke liye 'images' string directly use ki hai
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: "images",
       allowsEditing: false,
@@ -74,19 +73,17 @@ export default function EconomicsPaperTwoSectionAScreen() {
     try {
       setLoading(true);
 
-      // 1. API hit ho rahi hai
       const apiResponse = await mutateAsync({
         section: "A",
         imageUris: imageUris,
       });
 
-      // 2. Response ko local session me save kar rahe hain
       await savePaper2Session({
         section: "A",
         inputMode: "image",
         query: "",
         imageUris,
-        apiResult: apiResponse, 
+        apiResult: apiResponse,
       });
 
       setLoading(false);
@@ -102,7 +99,7 @@ export default function EconomicsPaperTwoSectionAScreen() {
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -128,7 +125,7 @@ export default function EconomicsPaperTwoSectionAScreen() {
                 <MaterialCommunityIcons
                   name="information-outline"
                   size={20}
-                  color={Colors.accent}
+                  color={colors.accent}
                   style={{ marginRight: 8 }}
                 />
                 <Text style={styles.guidelinesTitle}>Section A Guidelines</Text>
@@ -136,7 +133,7 @@ export default function EconomicsPaperTwoSectionAScreen() {
               <MaterialCommunityIcons
                 name={showGuidelines ? "chevron-up" : "chevron-down"}
                 size={20}
-                color={Colors.textMuted}
+                color={colors.textMuted}
               />
             </Pressable>
 
@@ -145,27 +142,27 @@ export default function EconomicsPaperTwoSectionAScreen() {
                 <Text style={styles.guidelinesIntro}>
                   To get full examiner marks and SVG diagrams for Section A:
                 </Text>
-                
+
                 <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
+                  <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
                   <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>Upload Limit: </Text>
+                    <Text style={styles.boldLabel}>Upload Limit: </Text>
                     Provide 1–3 clear photos containing the entire Section A case study and its questions.
                   </Text>
                 </View>
 
                 <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="chart-bell-curve-cumulative" size={16} color={Colors.accent} style={styles.guidelineIcon} />
+                  <MaterialCommunityIcons name="chart-bell-curve-cumulative" size={16} color={colors.accent} style={styles.guidelineIcon} />
                   <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>Auto Diagrams: </Text>
+                    <Text style={styles.boldLabel}>Auto Diagrams: </Text>
                     If any question asks to draw/label a market shift or externality, the AI generates a labeled SVG diagram.
                   </Text>
                 </View>
 
                 <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="alert-circle-outline" size={16} color={Colors.accent} style={styles.guidelineIcon} />
+                  <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.accent} style={styles.guidelineIcon} />
                   <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>Marks: </Text>
+                    <Text style={styles.boldLabel}>Marks: </Text>
                     Marks allocated to each sub-question are automatically scanned and used from the uploaded images.
                   </Text>
                 </View>
@@ -187,7 +184,7 @@ export default function EconomicsPaperTwoSectionAScreen() {
                     style={styles.removeImage}
                     hitSlop={8}
                   >
-                    <MaterialCommunityIcons name="close" size={18} color={Colors.white} />
+                    <MaterialCommunityIcons name="close" size={18} color={colors.white} />
                   </Pressable>
                   <View style={styles.indexBadge}>
                     <Text style={styles.indexText}>{index + 1}</Text>
@@ -198,9 +195,9 @@ export default function EconomicsPaperTwoSectionAScreen() {
               {imageUris.length < MAX_IMAGES ? (
                 <Pressable
                   onPress={pickImage}
-                  style={({ pressed }) => [styles.addSlot, pressed && { opacity: 0.9 }]}
+                  style={styles.addSlot}
                 >
-                  <MaterialCommunityIcons name="image-plus" size={32} color={Colors.textMuted} />
+                  <MaterialCommunityIcons name="image-plus" size={32} color={colors.textMuted} />
                   <Text style={styles.addTitle}>Add photo</Text>
                   <Text style={styles.addHint}>
                     {imageUris.length}/{MAX_IMAGES} · clear photo works best
@@ -237,142 +234,144 @@ export default function EconomicsPaperTwoSectionAScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: {
-    paddingHorizontal: 22,
-    paddingBottom: 40,
-    paddingTop: 8,
-  },
-  helpText: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 20,
-    fontWeight: "500",
-    marginBottom: 14,
-  },
-  imageGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-  },
-  imageSlot: {
-    width: "47%",
-    aspectRatio: 0.75,
-    borderRadius: 16,
-    overflow: "hidden",
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  preview: {
-    width: "100%",
-    height: "100%",
-  },
-  removeImage: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  indexBadge: {
-    position: "absolute",
-    bottom: 8,
-    left: 8,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: Colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  indexText: {
-    color: Colors.backgroundStart,
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  addSlot: {
-    width: "47%",
-    aspectRatio: 0.75,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: Colors.cardBorder,
-    backgroundColor: Colors.surfaceAlt,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
-  },
-  addTitle: {
-    color: Colors.textSecondary,
-    fontWeight: "700",
-    fontSize: 14,
-    marginTop: 8,
-  },
-  addHint: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    marginTop: 4,
-    textAlign: "center",
-    fontWeight: "600",
-  },
-  submitWrap: {
-    marginTop: 8,
-  },
-  guidelinesCard: {
-    marginTop: 10,
-    marginBottom: 6,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    overflow: "hidden",
-  },
-  guidelinesHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 14,
-  },
-  guidelinesHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  guidelinesTitle: {
-    color: Colors.white,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  guidelinesContent: {
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.05)",
-  },
-  guidelinesIntro: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-    marginBottom: 10,
-    marginTop: 10,
-  },
-  guidelineRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 8,
-  },
-  guidelineIcon: {
-    marginRight: 8,
-    marginTop: 2,
-  },
-  guidelineText: {
-    flex: 1,
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scroll: {
+      paddingHorizontal: 22,
+      paddingBottom: 40,
+      paddingTop: 8,
+    },
+    helpText: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 20,
+      fontWeight: "500",
+      marginBottom: 14,
+    },
+    imageGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 12,
+    },
+    imageSlot: {
+      width: "47%",
+      aspectRatio: 0.75,
+      borderRadius: 16,
+      overflow: "hidden",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    preview: {
+      width: "100%",
+      height: "100%",
+    },
+    removeImage: {
+      position: "absolute",
+      top: 10,
+      right: 10,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: "rgba(0,0,0,0.55)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    indexBadge: {
+      position: "absolute",
+      bottom: 8,
+      left: 8,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    indexText: {
+      color: colors.buttonText,
+      fontSize: 12,
+      fontWeight: "900",
+    },
+    addSlot: {
+      width: "47%",
+      aspectRatio: 0.75,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.cardBorder,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 8,
+    },
+    addTitle: {
+      color: colors.textSecondary,
+      fontWeight: "700",
+      fontSize: 14,
+      marginTop: 8,
+    },
+    addHint: {
+      color: colors.textMuted,
+      fontSize: 11,
+      marginTop: 4,
+      textAlign: "center",
+      fontWeight: "600",
+    },
+    submitWrap: {
+      marginTop: 8,
+    },
+    guidelinesCard: {
+      marginTop: 10,
+      marginBottom: 6,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      overflow: "hidden",
+    },
+    guidelinesHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: 14,
+    },
+    guidelinesHeaderLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    guidelinesTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    guidelinesContent: {
+      paddingHorizontal: 14,
+      paddingBottom: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.rowDivider,
+    },
+    guidelinesIntro: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+      marginBottom: 10,
+      marginTop: 10,
+    },
+    guidelineRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      marginBottom: 8,
+    },
+    guidelineIcon: {
+      marginRight: 8,
+      marginTop: 2,
+    },
+    guidelineText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    boldLabel: { fontWeight: "700", color: colors.textPrimary },
+  });

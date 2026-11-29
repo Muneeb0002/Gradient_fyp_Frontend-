@@ -9,6 +9,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -17,23 +18,23 @@ import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import InputField from "../../components/auth/InputField";
 import PrimaryButton from "../../components/auth/PrimaryButton";
 import AppDecor from "../../components/shared/AppDecor";
-import Colors from "../../constants/Colors";
 import { setPendingSignup } from "../../lib/pendingSignup";
 import { useGoogleSignInFlow } from "../../src/hooks/useGoogleSignInFlow.js";
 import { useScrollFieldIntoView } from "../../src/hooks/useScrollFieldIntoView.js";
 import { useSignup } from "../../src/hooks/useSignup.js";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function SignUpScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const authMessage = params?.authMessage;
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
 
-  // React Query Hook
   const { mutate, isPending } = useSignup();
   const { isGooglePending, startGoogleSignIn } = useGoogleSignInFlow();
 
-  // Form State
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -47,7 +48,7 @@ export default function SignUpScreen() {
     email: "",
     password: "",
   });
-  
+
   const [serverError, setServerError] = useState("");
   const { scrollRef, fieldWrapRef, onScroll, scrollFieldIntoView } = useScrollFieldIntoView();
 
@@ -56,7 +57,6 @@ export default function SignUpScreen() {
     const { firstName, lastName, email, password } = formData;
     setServerError("");
 
-    // --- Validation Logic ---
     const nextErrors = { firstName: "", lastName: "", email: "", password: "" };
     const nameRegex = /^[a-zA-Z\s]+$/;
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -85,14 +85,9 @@ export default function SignUpScreen() {
 
     setErrors({ firstName: "", lastName: "", email: "", password: "" });
 
-    // --- API Integration ---
-    // We call mutate from useSignup. If successful, it hits the backend.
     mutate(formData, {
-      onSuccess: (data) => {
-        // 1. Store data locally if needed (for the OTP screen to access)
+      onSuccess: () => {
         setPendingSignup({ ...formData });
-        
-        // 2. Navigate to OTP screen
         router.push({
           pathname: "/auth/signup-otp",
           params: { email: formData.email },
@@ -105,16 +100,16 @@ export default function SignUpScreen() {
             ? "Connection timed out. Check your server connection."
             : err.message || "Something went wrong. Please try again.");
         setServerError(msg);
-      }
+      },
     });
   };
 
   return (
     <LinearGradient
       colors={[
-        Colors.backgroundStart,
-        Colors.backgroundMiddle,
-        Colors.backgroundEnd,
+        colors.backgroundStart,
+        colors.backgroundMiddle,
+        colors.backgroundEnd,
       ]}
       style={{ flex: 1 }}
     >
@@ -131,66 +126,32 @@ export default function SignUpScreen() {
             scrollEventThrottle={16}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            contentContainerStyle={{
-              flexGrow: 1,
-              paddingHorizontal: 24,
-              paddingBottom: 160,
-            }}
+            contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            {/* Back Button */}
-            <Pressable onPress={() => router.back()} style={{ marginBottom: 8, marginTop: 8 }}>
-              <Ionicons name="arrow-back" size={24} color={Colors.white} />
+            <Pressable onPress={() => router.back()} style={styles.backBtn}>
+              <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
             </Pressable>
 
-            {/* Header Section */}
-            <View style={{ alignItems: "center", marginBottom: 24 }}>
+            <View style={styles.header}>
               <Image
                 source={require("../../assets/images/logo.png")}
-                style={{ width: 160, height: 160 }}
+                style={styles.logo}
                 resizeMode="contain"
               />
 
-              <Text
-                style={{ color: Colors.accent, fontSize: 20, fontWeight: "700", textAlign: "center", marginTop: 12 }}
-              >
-                Create Account
-              </Text>
+              <Text style={styles.title}>Create Account</Text>
 
-              <Text
-                style={{ color: Colors.textSecondary, fontSize: 16, textAlign: "center", marginTop: 4 }}
-              >
-                Start your journey to better grades
-              </Text>
+              <Text style={styles.subtitle}>Start your journey to better grades</Text>
             </View>
 
             {authMessage ? (
-              <View
-                style={{
-                  backgroundColor: "rgba(79, 209, 197, 0.12)",
-                  borderWidth: 1,
-                  borderColor: "rgba(79, 209, 197, 0.35)",
-                  padding: 16,
-                  borderRadius: 24,
-                  marginBottom: 16,
-                }}
-              >
-                <Text style={{ color: Colors.accent, fontWeight: "800" }}>
-                  {authMessage}
-                </Text>
+              <View style={styles.banner}>
+                <Text style={styles.bannerText}>{authMessage}</Text>
               </View>
             ) : null}
 
-            {/* Form Card */}
-            <View
-              style={{
-                backgroundColor: Colors.surface,
-                borderWidth: 1,
-                borderColor: Colors.cardBorder,
-                padding: 20,
-                borderRadius: 24,
-              }}
-            >
+            <View style={styles.card}>
               <InputField
                 label="First Name"
                 placeholder="Enter your first name"
@@ -247,14 +208,12 @@ export default function SignUpScreen() {
               </View>
 
               {serverError ? (
-                <Text style={{ color: Colors.danger, fontWeight: "700", marginVertical: 10, textAlign: 'center' }}>
-                  {serverError}
-                </Text>
+                <Text style={styles.serverError}>{serverError}</Text>
               ) : null}
 
               <View style={{ marginTop: 16 }}>
                 <PrimaryButton
-                  title={isPending ? <ActivityIndicator color={Colors.white} /> : "Create Account"}
+                  title={isPending ? <ActivityIndicator color={colors.buttonText} /> : "Create Account"}
                   handlePress={handleSignup}
                   disabled={isPending || isGooglePending}
                 />
@@ -273,21 +232,69 @@ export default function SignUpScreen() {
               </View>
             </View>
 
-            {/* Login Link */}
-            <Pressable 
-                onPress={() => router.push("/auth/login")} 
-                style={{ marginTop: 24, alignItems: "center" }}
-                disabled={isPending || isGooglePending}
+            <Pressable
+              onPress={() => router.push("/auth/login")}
+              style={styles.loginLinkWrap}
+              disabled={isPending || isGooglePending}
             >
-              <Text style={{ color: Colors.textSecondary }}>
+              <Text style={styles.footerText}>
                 Already have an account?{" "}
-                <Text style={{ color: Colors.accent, fontWeight: "bold" }}>Login</Text>
+                <Text style={styles.footerLink}>Login</Text>
               </Text>
             </Pressable>
-
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </LinearGradient>
   );
 }
+
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: 24,
+      paddingBottom: 160,
+    },
+    backBtn: { marginBottom: 8, marginTop: 8 },
+    header: { alignItems: "center", marginBottom: 24 },
+    logo: { width: 160, height: 160 },
+    title: {
+      color: colors.accent,
+      fontSize: 20,
+      fontWeight: "700",
+      textAlign: "center",
+      marginTop: 12,
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: 16,
+      textAlign: "center",
+      marginTop: 4,
+    },
+    banner: {
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      padding: 16,
+      borderRadius: 24,
+      marginBottom: 16,
+    },
+    bannerText: { color: colors.accent, fontWeight: "800" },
+    card: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      padding: 20,
+      borderRadius: 24,
+    },
+    serverError: {
+      color: colors.danger,
+      fontWeight: "700",
+      marginVertical: 10,
+      textAlign: "center",
+    },
+    loginLinkWrap: { marginTop: 24, alignItems: "center" },
+    footerText: { color: colors.textSecondary },
+    footerLink: { color: colors.accent, fontWeight: "bold" },
+  });

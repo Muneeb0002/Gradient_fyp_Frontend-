@@ -1,7 +1,8 @@
 import BroadcastNotificationScreen from "../../components/admin/BroadcastNotificationScreen";
-import Colors from "../../constants/Colors";
+import { useThemeStore } from "../../src/store/useThemeStore";
 
 export default function AdminBroadcastScreen() {
-  return <BroadcastNotificationScreen accent={Colors.primary} />;
+  const colors = useThemeStore((s) => s.colors);
+  return <BroadcastNotificationScreen accent={colors.primary} />;
 }
 

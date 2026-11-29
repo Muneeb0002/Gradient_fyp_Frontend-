@@ -1,6 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
-import Colors from "../../constants/Colors";
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity } from "react-native";
 import Typography from "../../constants/Typography";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function PrimaryButton({
   title,
@@ -8,8 +8,12 @@ export default function PrimaryButton({
   isLoading = false,
   noMargin = false,
 }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
+
   return (
-    <Pressable
+    <TouchableOpacity
+      activeOpacity={0.85}
       onPress={handlePress}
       disabled={isLoading}
       style={[
@@ -18,35 +22,36 @@ export default function PrimaryButton({
       ]}
     >
       {isLoading ? (
-        <ActivityIndicator color={Colors.white} />
+        <ActivityIndicator color={colors.buttonText} />
       ) : typeof title === "string" ? (
         <Text style={styles.label}>{title}</Text>
       ) : (
         title
       )}
-    </Pressable>
+    </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
-  base: {
-    backgroundColor: Colors.primary,
-    borderWidth: 1,
-    borderColor: Colors.primaryDark,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  withMargin: {
-    marginBottom: 12,
-  },
-  noMargin: {
-    marginBottom: 0,
-  },
-  label: {
-    color: Colors.white,
-    ...Typography.button,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    base: {
+      backgroundColor: colors.primary,
+      borderWidth: 1,
+      borderColor: colors.primaryDark,
+      paddingVertical: 16,
+      paddingHorizontal: 20,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    withMargin: {
+      marginBottom: 12,
+    },
+    noMargin: {
+      marginBottom: 0,
+    },
+    label: {
+      color: colors.buttonText,
+      ...Typography.button,
+    },
+  });

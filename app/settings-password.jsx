@@ -4,10 +4,12 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 import InputField from "../components/auth/InputField";
 import PrimaryButton from "../components/auth/PrimaryButton";
 import SettingsSubScreen from "../components/settings/SettingsSubScreen";
-import Colors from "../constants/Colors";
 import { saveProfile } from "../lib/storage";
+import { useThemeStore, useThemedStyles } from "../src/store/useThemeStore";
 
 export default function SettingsPasswordScreen() {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -34,7 +36,7 @@ export default function SettingsPasswordScreen() {
     >
       <View style={styles.card}>
         <View style={styles.cardHeader}>
-          <MaterialCommunityIcons name="shield-lock-outline" size={18} color={Colors.accent} />
+          <MaterialCommunityIcons name="shield-lock-outline" size={18} color={colors.accent} />
           <Text style={styles.cardTitle}>Security</Text>
         </View>
         <Text style={styles.hint}>Leave blank to keep your current password.</Text>
@@ -59,23 +61,23 @@ export default function SettingsPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 16,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  cardHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },
-  cardTitle: {
-    color: Colors.accent,
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-  },
-  hint: { color: Colors.textMuted, fontSize: 12, marginBottom: 12, lineHeight: 18 },
-});
-
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    card: {
+      borderRadius: 22,
+      padding: 18,
+      marginBottom: 16,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    cardHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },
+    cardTitle: {
+      color: colors.accent,
+      fontSize: 13,
+      fontWeight: "800",
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+    },
+    hint: { color: colors.textMuted, fontSize: 12, marginBottom: 12, lineHeight: 18 },
+  });

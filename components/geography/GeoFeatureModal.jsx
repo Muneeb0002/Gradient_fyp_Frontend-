@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -13,9 +14,9 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import AppLoader from "../shared/AppLoader";
-import Colors from "../../constants/Colors";
 import Typography from "../../constants/Typography";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import AppLoader from "../shared/AppLoader";
 
 function parseFacts(factsString) {
   if (!factsString) return [];
@@ -33,6 +34,8 @@ export default function GeoFeatureModal({
   syllabusSections = [],
   isLoadingDetail = false,
 }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { height: windowH } = useWindowDimensions();
   const scrollMaxHeight = Math.min(windowH * 0.5, 440);
@@ -58,7 +61,7 @@ export default function GeoFeatureModal({
         <Pressable style={styles.backdrop} onPress={onClose} />
         <SafeAreaView edges={["bottom"]} style={styles.sheet}>
           <LinearGradient
-            colors={[Colors.surface, Colors.backgroundMiddle]}
+            colors={[colors.surface, colors.backgroundMiddle]}
             style={styles.gradient}
           >
             <View style={styles.handle} />
@@ -68,7 +71,7 @@ export default function GeoFeatureModal({
                 <View
                   style={[
                     styles.iconBg,
-                    { backgroundColor: (feature.color || Colors.accent) + "22" },
+                    { backgroundColor: (feature.color || colors.accent) + "22" },
                   ]}
                 >
                   <MaterialCommunityIcons
@@ -80,7 +83,7 @@ export default function GeoFeatureModal({
                           : "routes"
                     }
                     size={20}
-                    color={feature.color || Colors.accent}
+                    color={feature.color || colors.accent}
                   />
                 </View>
                 <View style={styles.titleCol}>
@@ -90,20 +93,22 @@ export default function GeoFeatureModal({
                   <Text
                     style={[
                       styles.typeText,
-                      { color: feature.color || Colors.accent },
+                      { color: feature.color || colors.accent },
                     ]}
                   >
                     {typeLabel}
                   </Text>
                 </View>
               </View>
-              <Pressable onPress={onClose} hitSlop={12} style={styles.closeBtn}>
-                <MaterialCommunityIcons
-                  name="close"
-                  size={20}
-                  color={Colors.textMuted}
-                />
-              </Pressable>
+              <TouchableOpacity activeOpacity={0.8} onPress={onClose} hitSlop={12}>
+                <View style={styles.closeBtn}>
+                  <MaterialCommunityIcons
+                    name="close"
+                    size={20}
+                    color={colors.textMuted}
+                  />
+                </View>
+              </TouchableOpacity>
             </View>
 
             <ScrollView
@@ -127,7 +132,7 @@ export default function GeoFeatureModal({
                       <View
                         style={[
                           styles.factDot,
-                          { backgroundColor: feature.color || Colors.accent },
+                          { backgroundColor: feature.color || colors.accent },
                         ]}
                       />
                       <Text style={styles.body}>{fact}</Text>
@@ -174,7 +179,7 @@ export default function GeoFeatureModal({
                 <MaterialCommunityIcons
                   name="lightbulb-on-outline"
                   size={18}
-                  color="#f59e0b"
+                  color="#d97706"
                 />
                 <Text style={styles.tipText}>
                   Exam tip: Use named facts and locations for distribution
@@ -189,15 +194,11 @@ export default function GeoFeatureModal({
                 { paddingBottom: Math.max(insets.bottom, 12) },
               ]}
             >
-              <Pressable
-                onPress={onClose}
-                style={({ pressed }) => [
-                  styles.doneBtn,
-                  pressed && { opacity: 0.9 },
-                ]}
-              >
-                <Text style={styles.doneBtnText}>Got it</Text>
-              </Pressable>
+              <TouchableOpacity activeOpacity={0.85} onPress={onClose}>
+                <View style={styles.doneBtn}>
+                  <Text style={styles.doneBtnText}>Got it</Text>
+                </View>
+              </TouchableOpacity>
             </View>
           </LinearGradient>
         </SafeAreaView>
@@ -206,155 +207,156 @@ export default function GeoFeatureModal({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: "flex-end" },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(11, 22, 40, 0.75)",
-  },
-  sheet: {
-    maxHeight: "88%",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    overflow: "hidden",
-  },
-  gradient: { maxHeight: "100%" },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignSelf: "center",
-    marginTop: 10,
-    marginBottom: 12,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    paddingHorizontal: 20,
-    marginBottom: 12,
-    gap: 12,
-  },
-  titleRow: { flex: 1, flexDirection: "row", gap: 12 },
-  iconBg: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  titleCol: { flex: 1 },
-  title: { color: Colors.white, ...Typography.screenTitleCompact },
-  typeText: {
-    ...Typography.caption,
-    marginTop: 4,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.surfaceAlt,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  scroll: { flexGrow: 0 },
-  scrollContent: { paddingHorizontal: 20 },
-  block: {
-    backgroundColor: "rgba(255,255,255,0.04)",
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  blockLabel: {
-    color: Colors.accent,
-    ...Typography.sectionLabel,
-    marginBottom: 8,
-  },
-  body: { color: Colors.textSecondary, ...Typography.bodySmall },
-  bodyMuted: {
-    color: Colors.textMuted,
-    ...Typography.bodySmall,
-    fontStyle: "italic",
-  },
-  factRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 8,
-    alignItems: "flex-start",
-  },
-  factDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginTop: 7,
-  },
-  sectionCard: {
-    marginBottom: 12,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.cardBorder,
-  },
-  sectionHeadRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 8,
-  },
-  sectionBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: Colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sectionBadgeText: {
-    color: Colors.backgroundStart,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  sectionHeading: {
-    flex: 1,
-    color: Colors.white,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  tipBox: {
-    flexDirection: "row",
-    gap: 10,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: "rgba(245, 158, 11, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(245, 158, 11, 0.2)",
-    marginBottom: 8,
-  },
-  tipText: {
-    flex: 1,
-    color: "#fbbf24",
-    ...Typography.bodySmall,
-    fontSize: 13,
-  },
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.cardBorder,
-    backgroundColor: Colors.surface,
-  },
-  doneBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: Colors.primaryDark,
-  },
-  doneBtnText: { color: Colors.white, ...Typography.button },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    overlay: { flex: 1, justifyContent: "flex-end" },
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: colors.backdrop,
+    },
+    sheet: {
+      maxHeight: "88%",
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      overflow: "hidden",
+    },
+    gradient: { maxHeight: "100%" },
+    handle: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.cardBorder,
+      alignSelf: "center",
+      marginTop: 10,
+      marginBottom: 12,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      paddingHorizontal: 20,
+      marginBottom: 12,
+      gap: 12,
+    },
+    titleRow: { flex: 1, flexDirection: "row", gap: 12 },
+    iconBg: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    titleCol: { flex: 1 },
+    title: { color: colors.textPrimary, ...Typography.screenTitleCompact },
+    typeText: {
+      ...Typography.caption,
+      marginTop: 4,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+    },
+    closeBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    scroll: { flexGrow: 0 },
+    scrollContent: { paddingHorizontal: 20 },
+    block: {
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    blockLabel: {
+      color: colors.accent,
+      ...Typography.sectionLabel,
+      marginBottom: 8,
+    },
+    body: { color: colors.textSecondary, ...Typography.bodySmall },
+    bodyMuted: {
+      color: colors.textMuted,
+      ...Typography.bodySmall,
+      fontStyle: "italic",
+    },
+    factRow: {
+      flexDirection: "row",
+      gap: 10,
+      marginBottom: 8,
+      alignItems: "flex-start",
+    },
+    factDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      marginTop: 7,
+    },
+    sectionCard: {
+      marginBottom: 12,
+      paddingBottom: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.cardBorder,
+    },
+    sectionHeadRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginBottom: 8,
+    },
+    sectionBadge: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sectionBadgeText: {
+      color: colors.buttonText,
+      fontSize: 12,
+      fontWeight: "800",
+    },
+    sectionHeading: {
+      flex: 1,
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    tipBox: {
+      flexDirection: "row",
+      gap: 10,
+      padding: 14,
+      borderRadius: 14,
+      backgroundColor: "rgba(245, 158, 11, 0.1)",
+      borderWidth: 1,
+      borderColor: "rgba(245, 158, 11, 0.25)",
+      marginBottom: 8,
+    },
+    tipText: {
+      flex: 1,
+      color: "#d97706",
+      ...Typography.bodySmall,
+      fontSize: 13,
+    },
+    footer: {
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.cardBorder,
+      backgroundColor: colors.surface,
+    },
+    doneBtn: {
+      backgroundColor: colors.primary,
+      borderRadius: 14,
+      paddingVertical: 14,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: colors.primaryDark,
+    },
+    doneBtnText: { color: colors.buttonText, ...Typography.button },
+  });

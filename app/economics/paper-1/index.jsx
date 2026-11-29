@@ -11,6 +11,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -21,12 +22,11 @@ import QuestionInput from "../../../components/shared/QuestionInput";
 import ScreenHeader from "../../../components/shared/ScreenHeader";
 import SectionCard from "../../../components/shared/SectionCard";
 import ThemedMessageModal from "../../../components/shared/ThemedMessageModal";
-import Colors from "../../../constants/Colors";
 import { SAMPLE_MCQ_QUESTION } from "../../../constants/economicsSampleData";
 import { saveMcqSession } from "../../../lib/economicsMcqSession";
 import { openSubjectResult } from "../../../lib/subjectNavigation";
-
 import { useEconomicsPaper1Mutation } from "../../../src/hooks/useEconomicsPaper1";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
 const MODES = [
   { id: "text", label: "Text", icon: "format-text" },
@@ -36,6 +36,8 @@ const MODES = [
 
 export default function EconomicsPaperOneScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [mode, setMode] = useState("text");
   const [question, setQuestion] = useState("");
   const [imageUri, setImageUri] = useState("");
@@ -54,7 +56,6 @@ export default function EconomicsPaperOneScreen() {
       });
       return;
     }
-    // 🛠️ FIX: MediaTypeOptions deprecation warning resolved
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: "images",
       allowsEditing: true,
@@ -94,19 +95,17 @@ export default function EconomicsPaperOneScreen() {
     try {
       setLoading(true);
 
-      // 🛠️ 1. Actual Backend Mutation Call
       const apiResponse = await mutateAsync({
         mode,
         question: question.trim(),
         imageUri: hasImage ? imageUri : "",
       });
 
-      // 🛠️ 2. Saving Real API Response inside local session state
       await saveMcqSession({
         question: question.trim(),
         mode,
         imageUri: hasImage ? imageUri : "",
-        apiResult: apiResponse, 
+        apiResult: apiResponse,
       });
 
       setLoading(false);
@@ -124,7 +123,7 @@ export default function EconomicsPaperOneScreen() {
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -155,7 +154,7 @@ export default function EconomicsPaperOneScreen() {
                   <MaterialCommunityIcons
                     name="information-outline"
                     size={20}
-                    color={Colors.accent}
+                    color={colors.accent}
                     style={{ marginRight: 8 }}
                   />
                   <Text style={styles.guidelinesTitle}>Syllabus & MCQ Guidelines</Text>
@@ -163,7 +162,7 @@ export default function EconomicsPaperOneScreen() {
                 <MaterialCommunityIcons
                   name={showGuidelines ? "chevron-up" : "chevron-down"}
                   size={20}
-                  color={Colors.textMuted}
+                  color={colors.textMuted}
                 />
               </Pressable>
 
@@ -172,27 +171,27 @@ export default function EconomicsPaperOneScreen() {
                   <Text style={styles.guidelinesIntro}>
                     To get a complete economics MCQ explanation, follow these:
                   </Text>
-                  
+
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Scope: </Text>
+                      <Text style={styles.boldLabel}>Scope: </Text>
                       Cambridge O-Level Economics (Syllabus 2281) MCQ questions (1 mark).
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Format: </Text>
+                      <Text style={styles.boldLabel}>Format: </Text>
                       Provide the main question stem along with all options A, B, C, and D for exact analysis.
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="image" size={16} color={Colors.accent} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="image" size={16} color={colors.accent} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Image Mode: </Text>
+                      <Text style={styles.boldLabel}>Image Mode: </Text>
                       Ensure any data tables, pie charts, or demand/supply graphs in the printed MCQ are clearly visible.
                     </Text>
                   </View>
@@ -204,20 +203,23 @@ export default function EconomicsPaperOneScreen() {
               {MODES.map((m) => {
                 const active = mode === m.id;
                 return (
-                  <Pressable
+                  <TouchableOpacity
                     key={m.id}
+                    activeOpacity={0.82}
                     onPress={() => setMode(m.id)}
-                    style={[styles.modeTab, active && styles.modeTabActive]}
+                    style={{ flex: 1 }}
                   >
-                    <MaterialCommunityIcons
-                      name={m.icon}
-                      size={18}
-                      color={active ? Colors.accent : Colors.textMuted}
-                    />
-                    <Text style={[styles.modeTabText, active && styles.modeTabTextActive]}>
-                      {m.label}
-                    </Text>
-                  </Pressable>
+                    <View style={[styles.modeTab, active && styles.modeTabActive]}>
+                      <MaterialCommunityIcons
+                        name={m.icon}
+                        size={18}
+                        color={active ? colors.accent : colors.textMuted}
+                      />
+                      <Text style={[styles.modeTabText, active && styles.modeTabTextActive]}>
+                        {m.label}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -232,7 +234,7 @@ export default function EconomicsPaperOneScreen() {
                   helperText="Include all four options for the most accurate explanation."
                 />
                 <Pressable onPress={fillSample} style={styles.sampleLink}>
-                  <MaterialCommunityIcons name="text-short" size={16} color={Colors.accent} />
+                  <MaterialCommunityIcons name="text-short" size={16} color={colors.accent} />
                   <Text style={styles.sampleLinkText}>Use sample question</Text>
                 </Pressable>
               </SectionCard>
@@ -248,7 +250,7 @@ export default function EconomicsPaperOneScreen() {
                   <View style={styles.previewWrap}>
                     <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="contain" />
                     <Pressable onPress={() => setImageUri("")} style={styles.removeImage}>
-                      <MaterialCommunityIcons name="close" size={18} color={Colors.white} />
+                      <MaterialCommunityIcons name="close" size={18} color={colors.white} />
                     </Pressable>
                   </View>
                 ) : (
@@ -256,7 +258,7 @@ export default function EconomicsPaperOneScreen() {
                     <MaterialCommunityIcons
                       name="image-plus"
                       size={36}
-                      color={Colors.textMuted}
+                      color={colors.textMuted}
                     />
                     <Text style={styles.uploadTitle}>Upload MCQ photo</Text>
                     <Text style={styles.uploadHint}>Clear photo of printed question works best</Text>
@@ -298,81 +300,82 @@ export default function EconomicsPaperOneScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 22, paddingBottom: 40, paddingTop: 8 },
-  modeRow: { flexDirection: "row", gap: 8, marginBottom: 18 },
-  modeTab: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  modeTabActive: {
-    backgroundColor: "rgba(79, 209, 197, 0.12)",
-    borderColor: "rgba(79, 209, 197, 0.4)",
-  },
-  modeTabText: { color: Colors.textMuted, fontWeight: "700", fontSize: 13 },
-  modeTabTextActive: { color: Colors.accent },
-  sampleLink: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
-  sampleLinkText: { color: Colors.accent, fontWeight: "700", fontSize: 13 },
-  imageSection: { marginTop: 14 },
-  uploadBox: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 32,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: Colors.cardBorder,
-    backgroundColor: Colors.surfaceAlt,
-  },
-  uploadTitle: { color: Colors.textSecondary, fontWeight: "700", fontSize: 15, marginTop: 12 },
-  uploadHint: { color: Colors.textMuted, fontSize: 12, marginTop: 4, textAlign: "center" },
-  previewWrap: {
-    position: "relative",
-    borderRadius: 16,
-    overflow: "hidden",
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  preview: { width: "100%", height: 200 },
-  removeImage: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  changePhoto: { alignItems: "center", marginTop: 12 },
-  changePhotoText: { color: Colors.accent, fontWeight: "700", fontSize: 13 },
-  submitWrap: { marginTop: 8 },
-  guidelinesCard: {
-    marginTop: 10,
-    marginBottom: 6,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    overflow: "hidden",
-  },
-  guidelinesHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14 },
-  guidelinesHeaderLeft: { flexDirection: "row", alignItems: "center" },
-  guidelinesTitle: { color: Colors.white, fontSize: 14, fontWeight: "700" },
-  guidelinesContent: { paddingHorizontal: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: "rgba(255, 255, 255, 0.05)" },
-  guidelinesIntro: { color: Colors.textSecondary, fontSize: 12, lineHeight: 16, marginBottom: 10, marginTop: 10 },
-  guidelineRow: { flexDirection: "row", alignItems: "flex-start", marginBottom: 8 },
-  guidelineIcon: { marginRight: 8, marginTop: 2 },
-  guidelineText: { flex: 1, color: Colors.textSecondary, fontSize: 12, lineHeight: 16 },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scroll: { paddingHorizontal: 22, paddingBottom: 40, paddingTop: 8 },
+    modeRow: { flexDirection: "row", gap: 8, marginBottom: 18 },
+    modeTab: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    modeTabActive: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    modeTabText: { color: colors.textMuted, fontWeight: "700", fontSize: 13 },
+    modeTabTextActive: { color: colors.accent },
+    sampleLink: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+    sampleLinkText: { color: colors.accent, fontWeight: "700", fontSize: 13 },
+    imageSection: { marginTop: 14 },
+    uploadBox: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 32,
+      paddingHorizontal: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.cardBorder,
+      backgroundColor: colors.surfaceAlt,
+    },
+    uploadTitle: { color: colors.textSecondary, fontWeight: "700", fontSize: 15, marginTop: 12 },
+    uploadHint: { color: colors.textMuted, fontSize: 12, marginTop: 4, textAlign: "center" },
+    previewWrap: {
+      position: "relative",
+      borderRadius: 16,
+      overflow: "hidden",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    preview: { width: "100%", height: 200 },
+    removeImage: {
+      position: "absolute",
+      top: 10,
+      right: 10,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: "rgba(0,0,0,0.55)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    changePhoto: { alignItems: "center", marginTop: 12 },
+    changePhotoText: { color: colors.accent, fontWeight: "700", fontSize: 13 },
+    submitWrap: { marginTop: 8 },
+    guidelinesCard: {
+      marginTop: 10,
+      marginBottom: 6,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      overflow: "hidden",
+    },
+    guidelinesHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14 },
+    guidelinesHeaderLeft: { flexDirection: "row", alignItems: "center" },
+    guidelinesTitle: { color: colors.textPrimary, fontSize: 14, fontWeight: "700" },
+    guidelinesContent: { paddingHorizontal: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: colors.rowDivider },
+    guidelinesIntro: { color: colors.textSecondary, fontSize: 12, lineHeight: 16, marginBottom: 10, marginTop: 10 },
+    guidelineRow: { flexDirection: "row", alignItems: "flex-start", marginBottom: 8 },
+    guidelineIcon: { marginRight: 8, marginTop: 2 },
+    guidelineText: { flex: 1, color: colors.textSecondary, fontSize: 12, lineHeight: 16 },
+    boldLabel: { fontWeight: "700", color: colors.textPrimary },
+  });

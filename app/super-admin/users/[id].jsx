@@ -1,13 +1,12 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import InputField from "../../../components/auth/InputField";
 import PrimaryButton from "../../../components/auth/PrimaryButton";
 import AdminScreenShell from "../../../components/admin/AdminScreenShell";
 import PortalPageHeader from "../../../components/admin/PortalPageHeader";
 import SectionCard from "../../../components/shared/SectionCard";
-import Colors from "../../../constants/Colors";
 import { PORTAL_ALERTS } from "../../../constants/portalAlertMessages";
 import {
   validatePortalAdminName,
@@ -16,31 +15,44 @@ import {
 } from "../../../lib/formValidation";
 import { usePortalStudents } from "../../../src/context/PortalStudentsContext";
 import usePortalAlert from "../../../src/hooks/usePortalAlert";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
 export default function EditStudentScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const { students, updateStudent, updateStudentPassword } = usePortalStudents();
   const student = useMemo(
     () => students.find((s) => s.id === id),
     [students, id],
   );
 
-  const [form, setForm] = useState(null);
+  const [form, setForm] = useState(() =>
+    student
+      ? {
+          firstName: student.firstName,
+          lastName: student.lastName,
+          email: student.email,
+          isVerified: student.isVerified,
+        }
+      : null,
+  );
+  const [trackedStudentId, setTrackedStudentId] = useState(student?.id);
   const [errors, setErrors] = useState({});
   const [password, setPassword] = useState("");
   const [passError, setPassError] = useState("");
   const { showAlert, AlertModal } = usePortalAlert();
 
-  useEffect(() => {
-    if (!student) return;
+  if (student && student.id !== trackedStudentId) {
+    setTrackedStudentId(student.id);
     setForm({
       firstName: student.firstName,
       lastName: student.lastName,
       email: student.email,
       isVerified: student.isVerified,
     });
-  }, [student?.id]);
+  }
 
   if (!student) {
     return (
@@ -125,7 +137,7 @@ export default function EditStudentScreen() {
           <MaterialCommunityIcons
             name={form.isVerified ? "check-circle" : "clock-outline"}
             size={20}
-            color={form.isVerified ? Colors.accent : Colors.textMuted}
+            color={form.isVerified ? colors.accent : colors.textMuted}
           />
           <Text style={styles.verifyLabel}>
             {form.isVerified ? "Verified account" : "Pending verification"}
@@ -154,9 +166,10 @@ export default function EditStudentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  missing: { color: Colors.textMuted, textAlign: "center", marginTop: 24 },
-  verifyRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
-  verifyLabel: { color: Colors.textSecondary, fontWeight: "600" },
-  gap: { marginTop: 14 },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    missing: { color: colors.textMuted, textAlign: "center", marginTop: 24 },
+    verifyRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
+    verifyLabel: { color: colors.textSecondary, fontWeight: "600" },
+    gap: { marginTop: 14 },
+  });

@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import MapView, { Marker, Polygon, Polyline } from "react-native-maps";
-import Colors from "../../constants/Colors";
 import { sanitizeDisplayText } from "../../lib/displayText";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 const toLatLng = ([lat, lng]) => ({ latitude: lat, longitude: lng });
 
@@ -15,7 +15,6 @@ function isCoordPair(val) {
   );
 }
 
-// Turns a 2-point bounding box [[lat1,lng1],[lat2,lng2]] into a 4-corner rectangle
 function bboxToRect(coords) {
   const [[lat1, lng1], [lat2, lng2]] = coords;
   return [
@@ -26,20 +25,6 @@ function bboxToRect(coords) {
   ];
 }
 
-/**
- * Normalizes any of the backend's geo response shapes into a flat list of
- * drawable shapes: { kind: 'marker'|'polyline'|'polygon', coords, label, description, color }
- *
- * Supports:
- * 1. Flat style — item.data is an array of [lat,lng] pairs directly
- *    (old points/paths/regions format)
- * 2. Single-point style — item.data IS the [lat,lng] pair itself
- *    (common for single "points", since a point doesn't need a list)
- * 3. Nested style — item.data is an array of sub-features:
- *    { name, coordinates: [[lat,lng], ...], description }
- *    (features / newer regions format). coordinates with 2 points are
- *    treated as a bounding box and expanded into a rectangle.
- */
 function normalizeGroup(group, groupName) {
   const shapes = [];
 
@@ -47,8 +32,6 @@ function normalizeGroup(group, groupName) {
     let data = item?.data;
     if (!Array.isArray(data) || data.length === 0) return;
 
-    // NEW: handle the case where `data` itself is a single [lat, lng] pair
-    // (e.g. a single point sent as [lat, lng] instead of [[lat, lng]]).
     if (isCoordPair(data)) {
       data = [data];
     }
@@ -57,7 +40,6 @@ function normalizeGroup(group, groupName) {
     const parentFacts = item.facts || item.description || item.desc;
     const parentLabel = item.label || item.name || item.title;
 
-    // Flat style: data itself is a coordinate list
     if (isCoordPair(data[0])) {
       let kind = "polyline";
       if (groupName === "points") kind = "marker";
@@ -73,11 +55,9 @@ function normalizeGroup(group, groupName) {
       return;
     }
 
-    // Nested style: data is a list of named sub-features
     data.forEach((sub) => {
       let coords = sub?.coordinates;
 
-      // NEW: same single-pair guard for nested sub-features
       if (isCoordPair(coords)) {
         coords = [coords];
       }
@@ -105,9 +85,6 @@ function normalizeGroup(group, groupName) {
   return shapes;
 }
 
-// Computes a coordinate to anchor a floating label at:
-// - marker: the point itself
-// - polyline/polygon: the centroid (average) of all its coordinates
 function getLabelAnchor(shape) {
   if (shape.kind === "marker") return shape.coords[0];
   const lat = shape.coords.reduce((sum, c) => sum + c[0], 0) / shape.coords.length;
@@ -137,6 +114,8 @@ export function hasGeoData(response) {
 }
 
 export default function MapAnswerView({ response }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const mapRef = useRef(null);
   const [selected, setSelected] = useState(null);
 
@@ -171,7 +150,7 @@ export default function MapAnswerView({ response }) {
         onMapReady={onMapReady}
       >
         {shapes.map((shape, idx) => {
-          const color = shape.color || Colors.accent;
+          const color = shape.color || colors.accent;
 
           if (shape.kind === "marker") {
             return (
@@ -221,12 +200,10 @@ export default function MapAnswerView({ response }) {
           );
         })}
 
-        {/* Always-visible name labels for lines and regions (markers already
-            carry their own label above), placed at each shape's centroid */}
         {shapes
           .filter((shape) => shape.kind !== "marker" && shape.label)
           .map((shape, idx) => {
-            const color = shape.color || Colors.accent;
+            const color = shape.color || colors.accent;
             return (
               <Marker
                 key={`label-${idx}`}
@@ -263,7 +240,7 @@ export default function MapAnswerView({ response }) {
             <View
               style={[
                 styles.dot,
-                { backgroundColor: shape.color || Colors.accent },
+                { backgroundColor: shape.color || colors.accent },
               ]}
             />
             <Text style={styles.legendText}>{shape.label || "Untitled"}</Text>
@@ -285,55 +262,56 @@ export default function MapAnswerView({ response }) {
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { marginBottom: 10 },
-  map: { width: "100%", height: 260, borderRadius: 14, overflow: "hidden" },
-  legendRow: { marginTop: 10 },
-  legendChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginRight: 8,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-  },
-  legendChipActive: { borderColor: Colors.accent },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { color: Colors.white, fontSize: 12, fontWeight: "700" },
-  factBox: {
-    marginTop: 10,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.04)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-  },
-  factTitle: { color: Colors.accent, fontWeight: "800", marginBottom: 4 },
-  factText: { color: Colors.textSecondary, fontSize: 13, lineHeight: 19 },
-  pinLabelWrap: { alignItems: "center" },
-  pinDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginTop: 2,
-    borderWidth: 2,
-    borderColor: "#fff",
-  },
-  labelBubble: {
-    backgroundColor: "#ccc",
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    maxWidth: 190,
-  },
-  labelText: {
-    color: "black",
-    fontSize: 4,
-    fontWeight: "700",
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    wrap: { marginBottom: 10 },
+    map: { width: "100%", height: 260, borderRadius: 14, overflow: "hidden" },
+    legendRow: { marginTop: 10 },
+    legendChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      marginRight: 8,
+      gap: 6,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    legendChipActive: { borderColor: colors.accent },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    legendText: { color: colors.textPrimary, fontSize: 12, fontWeight: "700" },
+    factBox: {
+      marginTop: 10,
+      padding: 12,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    factTitle: { color: colors.accent, fontWeight: "800", marginBottom: 4 },
+    factText: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
+    pinLabelWrap: { alignItems: "center" },
+    pinDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      marginTop: 2,
+      borderWidth: 2,
+      borderColor: "#fff",
+    },
+    labelBubble: {
+      backgroundColor: "#ccc",
+      borderWidth: 1,
+      borderRadius: 10,
+      paddingHorizontal: 4,
+      paddingVertical: 4,
+      maxWidth: 190,
+    },
+    labelText: {
+      color: "black",
+      fontSize: 4,
+      fontWeight: "700",
+    },
+  });

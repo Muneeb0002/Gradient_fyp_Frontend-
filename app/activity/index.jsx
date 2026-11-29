@@ -4,27 +4,28 @@ import { useMemo, useState } from "react";
 import {
   RefreshControl,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
 import ActivityScreenShell from "../../components/activity/ActivityScreenShell";
-import ChatGptHeader from "../../components/activity/ChatGptHeader";
-import ChatSidebarRow from "../../components/activity/ChatSidebarRow";
 import {
   ActivityEmpty,
   ActivityError,
   ActivityLoading,
 } from "../../components/activity/ActivityStateViews";
-import Colors from "../../constants/Colors";
+import ChatGptHeader from "../../components/activity/ChatGptHeader";
+import ChatSidebarRow from "../../components/activity/ChatSidebarRow";
 import {
   chatToSidebarItem,
   normalizeChats,
 } from "../../lib/chatHistoryUtils";
 import useChatHistory from "../../src/hooks/useChatHistory";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function RecentActivityScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [search, setSearch] = useState("");
   const { data, isLoading, isError, error, refetch, isRefetching } =
     useChatHistory();
@@ -38,7 +39,7 @@ export default function RecentActivityScreen() {
     return items.filter(
       (item) =>
         item.title.toLowerCase().includes(q) ||
-        item.preview.toLowerCase().includes(q),
+        item.preview.toLowerCase().includes(q)
     );
   }, [items, search]);
 
@@ -48,7 +49,7 @@ export default function RecentActivityScreen() {
         <RefreshControl
           refreshing={isRefetching}
           onRefresh={refetch}
-          tintColor={Colors.accent}
+          tintColor={colors.accent}
         />
       }
     >
@@ -78,13 +79,13 @@ export default function RecentActivityScreen() {
             <MaterialCommunityIcons
               name="magnify"
               size={18}
-              color={Colors.textMuted}
+              color={colors.textMuted}
             />
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Search chats"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               style={styles.searchInput}
             />
           </View>
@@ -122,25 +123,26 @@ export default function RecentActivityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  searchWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    marginBottom: 8,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-  },
-  searchInput: {
-    flex: 1,
-    color: Colors.white,
-    fontSize: 15,
-    paddingVertical: 11,
-  },
-  list: {
-    marginTop: 4,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    searchWrap: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      marginBottom: 8,
+      gap: 8,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    searchInput: {
+      flex: 1,
+      color: colors.textPrimary,
+      fontSize: 15,
+      paddingVertical: 11,
+    },
+    list: {
+      marginTop: 4,
+    },
+  });

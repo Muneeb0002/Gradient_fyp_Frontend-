@@ -12,16 +12,17 @@ import StatGrid from "../../components/admin/StatGrid";
 import SectionCard from "../../components/shared/SectionCard";
 import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
 import { ADMIN_OVERVIEW_STATS, ADMIN_PROFILE } from "../../constants/adminPortalData";
-import Colors from "../../constants/Colors";
 import Typography from "../../constants/Typography";
 import { clearAuthSession } from "../../lib/authSession";
 import { usePortalStudents } from "../../src/context/PortalStudentsContext";
 import usePortalProfile from "../../src/hooks/usePortalProfile";
 import usePortalRootBack from "../../src/hooks/usePortalRootBack";
+import { useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const styles = useThemedStyles(makeStyles);
   const profile = usePortalProfile(ADMIN_PROFILE);
   const { students } = usePortalStudents();
   const [logoutVisible, setLogoutVisible] = useState(false);
@@ -119,22 +120,23 @@ export default function AdminDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  sectionLabel: {
-    color: Colors.textMuted,
-    ...Typography.sectionLabel,
-    marginBottom: 12,
-    marginTop: 4,
-  },
-  sectionGap: {
-    marginTop: 20,
-  },
-  infoCard: {
-    marginTop: 8,
-  },
-  infoText: {
-    color: Colors.textSecondary,
-    ...Typography.bodySmall,
-    lineHeight: 22,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    sectionLabel: {
+      color: colors.textMuted,
+      ...Typography.sectionLabel,
+      marginBottom: 12,
+      marginTop: 4,
+    },
+    sectionGap: {
+      marginTop: 20,
+    },
+    infoCard: {
+      marginTop: 8,
+    },
+    infoText: {
+      color: colors.textSecondary,
+      ...Typography.bodySmall,
+      lineHeight: 22,
+    },
+  });

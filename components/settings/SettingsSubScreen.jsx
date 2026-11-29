@@ -11,8 +11,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 import AppDecor from "../shared/AppDecor";
-import Colors from "../../constants/Colors";
 
 /** Shared layout wrapper for Settings stack sub-screens. */
 export default function SettingsSubScreen({
@@ -22,6 +22,8 @@ export default function SettingsSubScreen({
   withKeyboardAvoiding = false,
 }) {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
 
   const content = (
     <ScrollView
@@ -36,7 +38,7 @@ export default function SettingsSubScreen({
         style={{ alignSelf: "flex-start", marginBottom: 18 }}
       >
         <View style={styles.backPill}>
-          <MaterialCommunityIcons name="chevron-left" size={22} color={Colors.white} />
+          <MaterialCommunityIcons name="chevron-left" size={22} color={colors.textPrimary} />
           <Text style={styles.backText}>Back</Text>
         </View>
       </TouchableOpacity>
@@ -53,7 +55,7 @@ export default function SettingsSubScreen({
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -74,22 +76,23 @@ export default function SettingsSubScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 },
-  backPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    paddingLeft: 8,
-    borderRadius: 999,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    gap: 2,
-  },
-  backText: { color: Colors.white, fontSize: 14, fontWeight: "700" },
-  header: { marginBottom: 20 },
-  title: { color: Colors.white, fontSize: 26, fontWeight: "800", letterSpacing: 0.3 },
-  subtitle: { color: Colors.textMuted, fontSize: 14, marginTop: 4 },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 },
+    backPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      paddingLeft: 8,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      gap: 2,
+    },
+    backText: { color: colors.textPrimary, fontSize: 14, fontWeight: "700" },
+    header: { marginBottom: 20 },
+    title: { color: colors.textPrimary, fontSize: 26, fontWeight: "800", letterSpacing: 0.3 },
+    subtitle: { color: colors.textMuted, fontSize: 14, marginTop: 4 },
+  });

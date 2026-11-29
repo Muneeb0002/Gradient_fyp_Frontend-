@@ -12,6 +12,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,13 +23,16 @@ import QuestionInput from "../../components/shared/QuestionInput";
 import ScreenHeader from "../../components/shared/ScreenHeader";
 import SectionCard from "../../components/shared/SectionCard";
 import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
-import Colors from "../../constants/Colors";
 import { openSubjectResult } from "../../lib/subjectNavigation";
 import { useGeographyTheoryData } from "../../src/hooks/useGeographyTheoryData.js";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+
 const MAX_IMAGES = 1;
 
 export default function GeographyTheoryScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [marks, setMarks] = useState(null);
   const [images, setImages] = useState([]);
   const [question, setQuestion] = useState("");
@@ -59,60 +63,56 @@ export default function GeographyTheoryScreen() {
   const removeAt = (idx) => {
     setImages((prev) => prev.filter((_, i) => i !== idx));
   };
+
   const handleGenerate = async () => {
-  if (!marks) {
-    setDialog({ title: "Select marks", message: "Please select marks (1 to 6)." });
-    return;
-  }
-  if (!question.trim()) {
-    setDialog({ title: "Question required", message: "Please enter a question." });
-    return;
-  }
+    if (!marks) {
+      setDialog({ title: "Select marks", message: "Please select marks (1 to 6)." });
+      return;
+    }
+    if (!question.trim()) {
+      setDialog({ title: "Question required", message: "Please enter a question." });
+      return;
+    }
 
-  // Postman ke format ke mutabiq payload
-  const payload = {
-    query: question.trim(),
-    marks: String(marks)
-  };
+    const payload = {
+      query: question.trim(),
+      marks: String(marks),
+    };
 
-  mutate(payload, {
-    // GeographyTheoryScreen.js ke handleGenerate mein mutation check karein
-onSuccess: (res) => {
-  console.log("Full Response:", res);
+    mutate(payload, {
+      onSuccess: (res) => {
+        console.log("Full Response:", res);
+        const finalAnswer = res.data?.explanation;
 
-  // LOG ke mutabiq data nested hai: res.data.explanation
-  const finalAnswer = res.data?.explanation; 
-
-  if (finalAnswer) {
-    openSubjectResult(router, {
-      pathname: "/geography/solution",
-      params: {
-        answer: finalAnswer,
-        marks: String(marks),
-        mode: "theory",
-        question: question.trim(),
-        features: JSON.stringify(res.data?.features || []),
-        inputPath: "/geography/theory",
+        if (finalAnswer) {
+          openSubjectResult(router, {
+            pathname: "/geography/solution",
+            params: {
+              answer: finalAnswer,
+              marks: String(marks),
+              mode: "theory",
+              question: question.trim(),
+              features: JSON.stringify(res.data?.features || []),
+              inputPath: "/geography/theory",
+            },
+          });
+        } else {
+          Alert.alert("Error", "Answer field missing in response");
+        }
       },
-    });
-  } else {
-    Alert.alert("Error", "Answer field missing in response");
-  }
-},
-    onError: (err) => {
+      onError: (err) => {
         console.error("Mutation Error:", err);
         setDialog({
           title: "Error",
           message: err.message || "Something went wrong",
         });
       },
-
-  });
-};
+    });
+  };
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -150,7 +150,7 @@ onSuccess: (res) => {
                   <MaterialCommunityIcons
                     name="information-outline"
                     size={20}
-                    color={Colors.accent}
+                    color={colors.accent}
                     style={{ marginRight: 8 }}
                   />
                   <Text style={styles.guidelinesTitle}>Syllabus & Guidance</Text>
@@ -158,7 +158,7 @@ onSuccess: (res) => {
                 <MaterialCommunityIcons
                   name={showGuidelines ? "chevron-up" : "chevron-down"}
                   size={20}
-                  color={Colors.textMuted}
+                  color={colors.textMuted}
                 />
               </Pressable>
 
@@ -167,33 +167,33 @@ onSuccess: (res) => {
                   <Text style={styles.guidelinesIntro}>
                     To get the best examiner analysis, please follow these guidelines:
                   </Text>
-                  
+
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Scope: </Text>
+                      <Text style={styles.boldLabel}>Scope: </Text>
                       Strictly O-Level Pakistan Studies Geography (2059/02 or 2217/02).
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Topics: </Text>
+                      <Text style={styles.boldLabel}>Topics: </Text>
                       Topography, climate, rivers (e.g. Indus), agriculture, minerals, industries, or trade.
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="close-circle" size={16} color={Colors.danger} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="close-circle" size={16} color={colors.danger} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Avoid: </Text>
+                      <Text style={styles.boldLabel}>Avoid: </Text>
                       General knowledge, history, math, science, or other countries.
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="alert-circle-outline" size={16} color={Colors.accent} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.accent} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineNote}>
                       <Text style={{ fontWeight: "700" }}>AI Policy: </Text>
                       Questions outside Pakistan geography will be rejected by the examiner.
@@ -229,29 +229,29 @@ onSuccess: (res) => {
                       <MaterialCommunityIcons
                         name="close-circle"
                         size={22}
-                        color={Colors.white}
+                        color={colors.white}
                       />
                     </Pressable>
                   </View>
                 ))}
 
                 {images.length < MAX_IMAGES && (
-                  <Pressable
+                  <TouchableOpacity
+                    activeOpacity={0.85}
                     onPress={pickImage}
-                    style={({ pressed }) => [
-                      styles.addTile,
-                      pressed && { opacity: 0.88 },
-                    ]}
+                    style={styles.addTileWrap}
                   >
-                    <MaterialCommunityIcons
-                      name="image-plus"
-                      size={78}
-                      color={Colors.accent}
-                    />
-                    <Text style={styles.addTileText}>
-                      Add ({images.length}/{MAX_IMAGES})
-                    </Text>
-                  </Pressable>
+                    <View style={styles.addTile}>
+                      <MaterialCommunityIcons
+                        name="image-plus"
+                        size={78}
+                        color={colors.accent}
+                      />
+                      <Text style={styles.addTileText}>
+                        Add ({images.length}/{MAX_IMAGES})
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 )}
               </View>
 
@@ -259,23 +259,23 @@ onSuccess: (res) => {
 
               <View style={styles.marksRow}>
                 {[1, 2, 3, 4, 5, 6].map((m) => (
-                  <Pressable
+                  <TouchableOpacity
                     key={m}
+                    activeOpacity={0.8}
                     onPress={() => setMarks(m)}
-                    style={[
-                      styles.markChip,
-                      marks === m && styles.markChipActive,
-                    ]}
+                    style={styles.markChipWrap}
                   >
-                    <Text
-                      style={[
-                        styles.markChipText,
-                        marks === m && styles.markChipTextActive,
-                      ]}
-                    >
-                      {m} marks
-                    </Text>
-                  </Pressable>
+                    <View style={[styles.markChip, marks === m && styles.markChipActive]}>
+                      <Text
+                        style={[
+                          styles.markChipText,
+                          marks === m && styles.markChipTextActive,
+                        ]}
+                      >
+                        {m} marks
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 ))}
               </View>
 
@@ -300,175 +300,182 @@ onSuccess: (res) => {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  flex: { flex: 1 },
-  scrollContent: {
-    paddingHorizontal: 22,
-    paddingBottom: 48,
-    paddingTop: 8,
-    flexGrow: 1,
-  },
-  card: {
-    marginTop: 8,
-    borderRadius: 24,
-    padding: 18,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.22,
-        shadowRadius: 14,
-      },
-      android: { elevation: 8 },
-    }),
-  },
-  marksLabel: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "700",
-    marginTop: 6,
-    marginBottom: 10,
-  },
-  marksRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: 8
-  },
-  markChip: {
-    width: "30%",
-    marginBottom: 10,
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: "center",
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  markChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
-  },
-  markChipText: {
-    color: Colors.textSecondary,
-    fontWeight: "800",
-    fontSize: 14,
-  },
-  markChipTextActive: {
-    color: Colors.white,
-  },
-  uploadLabel: {
-    color: Colors.textSecondary,
-    fontSize: 17,
-    fontWeight: "500",
-    marginTop: 16,
-    marginBottom: 10,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginHorizontal: -4,
-    marginBottom: 10,
-  },
-  thumbWrap: {
-    width: "31%",
-    marginHorizontal: "1%",
-    marginBottom: 8,
-    aspectRatio: 1,
-    borderRadius: 14,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  thumb: { width: "100%", height: "100%" },
-  removeFab: {
-    position: "absolute",
-    top: 4,
-    right: 4,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    borderRadius: 12,
-  },
-  addTile: {
-    width: "31%",
-    marginHorizontal: "1%",
-    marginBottom: 8,
-    aspectRatio: 1,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: Colors.cardBorder,
-    borderStyle: "dashed",
-    backgroundColor: Colors.surfaceAlt,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 6,
-  },
-  addTileText: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    marginTop: 4,
-    textAlign: "center",
-  },
-  guidelinesCard: {
-    marginTop: 10,
-    marginBottom: 6,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    overflow: "hidden",
-  },
-  guidelinesHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 14,
-  },
-  guidelinesHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  guidelinesTitle: {
-    color: Colors.white,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  guidelinesContent: {
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.05)",
-  },
-  guidelinesIntro: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-    marginBottom: 10,
-    marginTop: 10,
-  },
-  guidelineRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 8,
-  },
-  guidelineIcon: {
-    marginRight: 8,
-    marginTop: 2,
-  },
-  guidelineText: {
-    flex: 1,
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  guidelineNote: {
-    flex: 1,
-    color: Colors.accent,
-    fontSize: 11,
-    lineHeight: 15,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    safe: { flex: 1 },
+    flex: { flex: 1 },
+    scrollContent: {
+      paddingHorizontal: 22,
+      paddingBottom: 48,
+      paddingTop: 8,
+      flexGrow: 1,
+    },
+    card: {
+      marginTop: 8,
+      borderRadius: 24,
+      padding: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.14,
+          shadowRadius: 14,
+        },
+        android: { elevation: 4 },
+      }),
+    },
+    marksLabel: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: "700",
+      marginTop: 6,
+      marginBottom: 10,
+    },
+    marksRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+      marginBottom: 8,
+    },
+    markChipWrap: {
+      width: "30%",
+      marginBottom: 10,
+    },
+    markChip: {
+      paddingVertical: 12,
+      borderRadius: 14,
+      alignItems: "center",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    markChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primaryDark,
+    },
+    markChipText: {
+      color: colors.textSecondary,
+      fontWeight: "800",
+      fontSize: 14,
+    },
+    markChipTextActive: {
+      color: colors.buttonText,
+    },
+    uploadLabel: {
+      color: colors.textSecondary,
+      fontSize: 17,
+      fontWeight: "500",
+      marginTop: 16,
+      marginBottom: 10,
+    },
+    grid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      marginHorizontal: -4,
+      marginBottom: 10,
+    },
+    thumbWrap: {
+      width: "31%",
+      marginHorizontal: "1%",
+      marginBottom: 8,
+      aspectRatio: 1,
+      borderRadius: 14,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    thumb: { width: "100%", height: "100%" },
+    removeFab: {
+      position: "absolute",
+      top: 4,
+      right: 4,
+      backgroundColor: "rgba(0,0,0,0.45)",
+      borderRadius: 12,
+    },
+    addTileWrap: {
+      width: "31%",
+      marginHorizontal: "1%",
+      marginBottom: 8,
+      aspectRatio: 1,
+    },
+    addTile: {
+      flex: 1,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.cardBorder,
+      borderStyle: "dashed",
+      backgroundColor: colors.surfaceAlt,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 6,
+    },
+    addTileText: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: "700",
+      marginTop: 4,
+      textAlign: "center",
+    },
+    guidelinesCard: {
+      marginTop: 10,
+      marginBottom: 6,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      overflow: "hidden",
+    },
+    guidelinesHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: 14,
+    },
+    guidelinesHeaderLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    guidelinesTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    guidelinesContent: {
+      paddingHorizontal: 14,
+      paddingBottom: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.rowDivider,
+    },
+    guidelinesIntro: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+      marginBottom: 10,
+      marginTop: 10,
+    },
+    guidelineRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      marginBottom: 8,
+    },
+    guidelineIcon: {
+      marginRight: 8,
+      marginTop: 2,
+    },
+    guidelineText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    guidelineNote: {
+      flex: 1,
+      color: colors.accent,
+      fontSize: 11,
+      lineHeight: 15,
+    },
+    boldLabel: { fontWeight: "700", color: colors.textPrimary },
+  });

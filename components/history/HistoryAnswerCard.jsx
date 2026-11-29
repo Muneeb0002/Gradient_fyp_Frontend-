@@ -1,21 +1,14 @@
-import { Text, View } from "react-native";
-import Colors from "../../constants/Colors";
+import { StyleSheet, Text, View } from "react-native";
 import { sanitizeDisplayText } from "../../lib/displayText";
+import { useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function HistoryAnswerCard({ marks, mode = "theory", answer }) {
+  const styles = useThemedStyles(makeStyles);
   const isImageMode = mode === "image";
 
   return (
-    <View
-      style={{
-        backgroundColor: Colors.surface,
-        borderWidth: 1,
-        borderColor: Colors.cardBorder,
-        borderRadius: 16,
-        padding: 16,
-      }}
-    >
-      <Text style={{ color: Colors.accent, fontWeight: "bold", marginBottom: 10, fontSize: 14 }}>
+    <View style={styles.card}>
+      <Text style={styles.header}>
         {isImageMode ? "Image-based answer" : "Theory-based answer"} ({marks} Marks)
       </Text>
 
@@ -23,26 +16,15 @@ export default function HistoryAnswerCard({ marks, mode = "theory", answer }) {
 
       {answer ? (
         answer.split("\n").map((line, index) => {
-          // Detect headers starting with # (e.g., ## or ###)
           const headingMatch = line.trim().match(/^(#+)\s*(.*)$/);
-          
+
           if (headingMatch) {
-            // Clean the heading text by removing bold markers and trimming whitespace
             const cleanHeading = sanitizeDisplayText(
-              headingMatch[2].replace(/\*\*/g, "").trim(),
+              headingMatch[2].replace(/\*\*/g, "").trim()
             );
             if (cleanHeading) {
               return (
-                <Text 
-                  key={index} 
-                  style={{ 
-                    color: Colors.accent, 
-                    fontSize: 17, 
-                    fontWeight: "800", 
-                    marginTop: 14, 
-                    marginBottom: 8 
-                  }}
-                >
+                <Text key={index} style={styles.heading}>
                   {cleanHeading}
                 </Text>
               );
@@ -50,25 +32,53 @@ export default function HistoryAnswerCard({ marks, mode = "theory", answer }) {
           }
 
           if (line.trim() === "") return <View key={index} style={{ height: 8 }} />;
-          
-          // Render plain text while stripping bold markers (**) for a cleaner theme look
+
           const cleanLine = sanitizeDisplayText(line.replace(/\*\*/g, "").trim());
           if (!cleanLine) return null;
 
           return (
-            <Text 
-              key={index} 
-              style={{ color: Colors.white, lineHeight: 24, fontSize: 14, marginBottom: 4 }}
-            >
+            <Text key={index} style={styles.bodyLine}>
               {cleanLine}
             </Text>
           );
         })
       ) : (
-        <Text style={{ color: Colors.textMuted, fontStyle: "italic" }}>
-          No answer available.
-        </Text>
+        <Text style={styles.empty}>No answer available.</Text>
       )}
     </View>
   );
 }
+
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      borderRadius: 16,
+      padding: 16,
+    },
+    header: {
+      color: colors.accent,
+      fontWeight: "bold",
+      marginBottom: 10,
+      fontSize: 14,
+    },
+    heading: {
+      color: colors.accent,
+      fontSize: 17,
+      fontWeight: "800",
+      marginTop: 14,
+      marginBottom: 8,
+    },
+    bodyLine: {
+      color: colors.textPrimary,
+      lineHeight: 24,
+      fontSize: 14,
+      marginBottom: 4,
+    },
+    empty: {
+      color: colors.textMuted,
+      fontStyle: "italic",
+    },
+  });

@@ -2,45 +2,49 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
-  Text,
-  View,
   StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import InputField from "../components/auth/InputField";
 import PrimaryButton from "../components/auth/PrimaryButton";
 import AppDecor from "../components/shared/AppDecor";
-import Colors from "../constants/Colors";
 import { getProfile, saveProfile } from "../lib/storage";
+import { useThemeStore, useThemedStyles } from "../src/store/useThemeStore";
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [photoUri, setPhotoUri] = useState("");
 
-  const load = useCallback(async () => {
-    const p = await getProfile();
-    setDisplayName(p.displayName ?? "");
-    setEmail(p.email ?? "");
-    setPhotoUri(p.photoUri ?? "");
-    setPassword("");
-    setConfirmPassword("");
-  }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    getProfile().then((p) => {
+      if (!active) return;
+      setDisplayName(p.displayName ?? "");
+      setEmail(p.email ?? "");
+      setPhotoUri(p.photoUri ?? "");
+      setPassword("");
+      setConfirmPassword("");
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const pickPhoto = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -69,9 +73,9 @@ export default function SettingsScreen() {
   return (
     <LinearGradient
       colors={[
-        Colors.backgroundStart,
-        Colors.backgroundMiddle,
-        Colors.backgroundEnd,
+        colors.backgroundStart,
+        colors.backgroundMiddle,
+        colors.backgroundEnd,
       ]}
       style={{ flex: 1 }}
     >
@@ -89,27 +93,30 @@ export default function SettingsScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Pressable
+            <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => router.back()}
-              style={({ pressed }) => [styles.backPill, pressed && { opacity: 0.88 }]}
+              style={{ alignSelf: "flex-start", marginBottom: 20 }}
             >
-              <MaterialCommunityIcons
-                name="chevron-left"
-                size={22}
-                color={Colors.white}
-              />
-              <Text style={styles.backText}>Back</Text>
-            </Pressable>
+              <View style={styles.backPill}>
+                <MaterialCommunityIcons
+                  name="chevron-left"
+                  size={22}
+                  color={colors.textPrimary}
+                />
+                <Text style={styles.backText}>Back</Text>
+              </View>
+            </TouchableOpacity>
 
             <LinearGradient
-              colors={["rgba(63,183,168,0.2)", "rgba(15,31,59,0.4)"]}
+              colors={[colors.accentGradientStart, colors.accentGradientEnd]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.heroCard}
             >
               <View style={styles.avatarContainer}>
                 <LinearGradient
-                  colors={[Colors.primaryDark, Colors.primary, Colors.accent]}
+                  colors={[colors.primaryDark, colors.primary, colors.accent]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.avatarRing}
@@ -124,19 +131,17 @@ export default function SettingsScreen() {
                     resizeMode={photoUri ? "cover" : "contain"}
                   />
                 </LinearGradient>
-                <Pressable
+                <TouchableOpacity
+                  activeOpacity={0.85}
                   onPress={pickPhoto}
-                  style={({ pressed }) => [
-                    styles.cameraFab,
-                    pressed && { opacity: 0.9 },
-                  ]}
+                  style={styles.cameraFab}
                 >
                   <MaterialCommunityIcons
                     name="camera"
                     size={20}
-                    color={Colors.white}
+                    color={colors.white}
                   />
-                </Pressable>
+                </TouchableOpacity>
               </View>
 
               <Text style={styles.heroTitle}>Settings</Text>
@@ -145,21 +150,22 @@ export default function SettingsScreen() {
               </Text>
 
               <View style={styles.photoActions}>
-                <Pressable onPress={pickPhoto} style={styles.linkBtn}>
+                <TouchableOpacity activeOpacity={0.8} onPress={pickPhoto} style={styles.linkBtn}>
                   <MaterialCommunityIcons
                     name="image-edit-outline"
                     size={18}
-                    color={Colors.accent}
+                    color={colors.accent}
                   />
                   <Text style={styles.linkBtnText}>Choose from gallery</Text>
-                </Pressable>
+                </TouchableOpacity>
                 {photoUri ? (
-                  <Pressable
+                  <TouchableOpacity
+                    activeOpacity={0.8}
                     onPress={clearPhoto}
                     style={[styles.linkBtnMuted, { marginTop: 4 }]}
                   >
                     <Text style={styles.linkBtnMutedText}>Remove photo</Text>
-                  </Pressable>
+                  </TouchableOpacity>
                 ) : null}
               </View>
             </LinearGradient>
@@ -229,146 +235,127 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: {
-    paddingHorizontal: 22,
-    paddingBottom: 40,
-    paddingTop: 8,
-  },
-  backPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginBottom: 20,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  backText: {
-    marginLeft: 4,
-    color: Colors.textSecondary,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  heroCard: {
-    borderRadius: 24,
-    padding: 22,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    ...Platform.select({
-      ios: {
-        shadowColor: Colors.primary,
-        shadowOffset: { width: 0, height: 12 },
-        shadowOpacity: 0.15,
-        shadowRadius: 16,
-      },
-      android: { elevation: 6 },
-    }),
-  },
-  avatarContainer: {
-    width: 112,
-    height: 112,
-    alignSelf: "center",
-    marginBottom: 16,
-  },
-  avatarRing: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    padding: 3,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarImg: {
-    width: 106,
-    height: 106,
-    borderRadius: 53,
-    backgroundColor: Colors.surface,
-  },
-  cameraFab: {
-    position: "absolute",
-    right: -2,
-    bottom: -2,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.primaryDark,
-    borderWidth: 2,
-    borderColor: Colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 6,
-      },
-      android: { elevation: 6 },
-    }),
-  },
-  heroTitle: {
-    color: Colors.white,
-    fontSize: 26,
-    fontWeight: "800",
-    textAlign: "center",
-  },
-  heroSub: {
-    color: Colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: 8,
-    textAlign: "center",
-    paddingHorizontal: 8,
-  },
-  photoActions: {
-    marginTop: 16,
-    alignItems: "center",
-  },
-  linkBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  linkBtnText: {
-    marginLeft: 8,
-    color: Colors.accent,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  linkBtnMuted: {
-    paddingVertical: 4,
-  },
-  linkBtnMutedText: {
-    color: Colors.textMuted,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  card: {
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 16,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  cardTitle: {
-    color: Colors.accent,
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    marginBottom: 12,
-  },
-  hint: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginBottom: 8,
-    lineHeight: 18,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scroll: {
+      paddingHorizontal: 22,
+      paddingBottom: 40,
+      paddingTop: 8,
+    },
+    backPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    backText: {
+      marginLeft: 4,
+      color: colors.textSecondary,
+      fontSize: 14,
+      fontWeight: "600",
+    },
+    heroCard: {
+      borderRadius: 24,
+      padding: 22,
+      marginBottom: 18,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    avatarContainer: {
+      width: 112,
+      height: 112,
+      alignSelf: "center",
+      marginBottom: 16,
+    },
+    avatarRing: {
+      width: 112,
+      height: 112,
+      borderRadius: 56,
+      padding: 3,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarImg: {
+      width: 106,
+      height: 106,
+      borderRadius: 53,
+      backgroundColor: colors.surface,
+    },
+    cameraFab: {
+      position: "absolute",
+      right: -2,
+      bottom: -2,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.primaryDark,
+      borderWidth: 2,
+      borderColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    heroTitle: {
+      color: colors.textPrimary,
+      fontSize: 26,
+      fontWeight: "800",
+      textAlign: "center",
+    },
+    heroSub: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      lineHeight: 21,
+      marginTop: 8,
+      textAlign: "center",
+      paddingHorizontal: 8,
+    },
+    photoActions: {
+      marginTop: 16,
+      alignItems: "center",
+    },
+    linkBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+    },
+    linkBtnText: {
+      marginLeft: 8,
+      color: colors.accent,
+      fontSize: 15,
+      fontWeight: "700",
+    },
+    linkBtnMuted: {
+      paddingVertical: 4,
+    },
+    linkBtnMutedText: {
+      color: colors.textMuted,
+      fontSize: 13,
+      fontWeight: "600",
+    },
+    card: {
+      borderRadius: 22,
+      padding: 18,
+      marginBottom: 16,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    cardTitle: {
+      color: colors.accent,
+      fontSize: 13,
+      fontWeight: "800",
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      marginBottom: 12,
+    },
+    hint: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginBottom: 8,
+      lineHeight: 18,
+    },
+  });

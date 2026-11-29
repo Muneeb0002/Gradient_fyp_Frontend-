@@ -5,10 +5,10 @@ import AdminScreenShell from "../../../components/admin/AdminScreenShell";
 import PortalPageHeader from "../../../components/admin/PortalPageHeader";
 import SectionCard from "../../../components/shared/SectionCard";
 import { HISTORY_DETAIL_BY_ID } from "../../../constants/adminPortalData";
-import Colors from "../../../constants/Colors";
 import Typography from "../../../constants/Typography";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
-function ChatBubble({ role, text }) {
+function ChatBubble({ role, text, styles }) {
   const isUser = role === "user";
   return (
     <View
@@ -35,6 +35,8 @@ function ChatBubble({ role, text }) {
 export default function HistoryDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const session = HISTORY_DETAIL_BY_ID[id] ?? null;
 
   if (!session) {
@@ -58,7 +60,7 @@ export default function HistoryDetailScreen() {
         title={session.title}
         subtitle={`${session.subject} · ${session.username}`}
         icon="forum-outline"
-        accent={Colors.primary}
+        accent={colors.primary}
       />
 
       <View style={styles.metaRow}>
@@ -66,7 +68,7 @@ export default function HistoryDetailScreen() {
           <MaterialCommunityIcons
             name="clock-outline"
             size={14}
-            color={Colors.textMuted}
+            color={colors.textMuted}
           />
           <Text style={styles.metaText}>{session.createdAt}</Text>
         </View>
@@ -74,7 +76,7 @@ export default function HistoryDetailScreen() {
           <MaterialCommunityIcons
             name="message-outline"
             size={14}
-            color={Colors.textMuted}
+            color={colors.textMuted}
           />
           <Text style={styles.metaText}>{session.messageCount} messages</Text>
         </View>
@@ -87,7 +89,7 @@ export default function HistoryDetailScreen() {
           showsVerticalScrollIndicator={false}
         >
           {session.messages.map((msg, index) => (
-            <ChatBubble key={`${msg.role}-${index}`} role={msg.role} text={msg.text} />
+            <ChatBubble key={`${msg.role}-${index}`} role={msg.role} text={msg.text} styles={styles} />
           ))}
         </ScrollView>
       </SectionCard>
@@ -95,73 +97,74 @@ export default function HistoryDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  shell: { paddingBottom: 24 },
-  metaRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 16,
-  },
-  metaChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  metaText: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  chatScroll: {
-    maxHeight: 420,
-  },
-  bubbleWrap: {
-    marginBottom: 12,
-  },
-  bubbleWrapUser: {
-    alignItems: "flex-end",
-  },
-  bubbleWrapAssistant: {
-    alignItems: "flex-start",
-  },
-  bubble: {
-    maxWidth: "92%",
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-  },
-  bubbleUser: {
-    backgroundColor: "rgba(63, 183, 168, 0.15)",
-    borderColor: "rgba(79, 209, 197, 0.35)",
-  },
-  bubbleAssistant: {
-    backgroundColor: Colors.surfaceAlt,
-    borderColor: Colors.cardBorder,
-  },
-  bubbleRole: {
-    color: Colors.accent,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    marginBottom: 6,
-  },
-  bubbleText: {
-    color: Colors.textSecondary,
-    ...Typography.bodySmall,
-    lineHeight: 21,
-  },
-  missing: {
-    color: Colors.textMuted,
-    textAlign: "center",
-    marginTop: 24,
-    ...Typography.body,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    shell: { paddingBottom: 24 },
+    metaRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 16,
+    },
+    metaChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    metaText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "600",
+    },
+    chatScroll: {
+      maxHeight: 420,
+    },
+    bubbleWrap: {
+      marginBottom: 12,
+    },
+    bubbleWrapUser: {
+      alignItems: "flex-end",
+    },
+    bubbleWrapAssistant: {
+      alignItems: "flex-start",
+    },
+    bubble: {
+      maxWidth: "92%",
+      borderRadius: 16,
+      padding: 12,
+      borderWidth: 1,
+    },
+    bubbleUser: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    bubbleAssistant: {
+      backgroundColor: colors.surfaceAlt,
+      borderColor: colors.cardBorder,
+    },
+    bubbleRole: {
+      color: colors.accent,
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 0.5,
+      textTransform: "uppercase",
+      marginBottom: 6,
+    },
+    bubbleText: {
+      color: colors.textSecondary,
+      ...Typography.bodySmall,
+      lineHeight: 21,
+    },
+    missing: {
+      color: colors.textMuted,
+      textAlign: "center",
+      marginTop: 24,
+      ...Typography.body,
+    },
+  });

@@ -1,18 +1,20 @@
 import { useEffect, useRef } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, Polygon, Polyline, UrlTile } from "react-native-maps";
-import Colors from "../../constants/Colors";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 function FeatureLabel({ feature, isSelected }) {
-  const accentColor = feature.color || Colors.accent;
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
+  const accentColor = feature.color || colors.accent;
 
   return (
     <View
       style={[
         styles.labelContainer,
         {
-          borderColor: isSelected ? Colors.accent : "rgba(255, 255, 255, 0.18)",
-          backgroundColor: isSelected ? "rgba(14, 31, 59, 0.96)" : "rgba(11, 22, 40, 0.88)",
+          borderColor: isSelected ? colors.accent : colors.cardBorder,
+          backgroundColor: isSelected ? colors.surfaceAlt : colors.surface,
         },
         isSelected && styles.selectedLabelContainer,
       ]}
@@ -20,14 +22,14 @@ function FeatureLabel({ feature, isSelected }) {
       <View
         style={[
           styles.labelIndicatorDot,
-          { backgroundColor: isSelected ? Colors.accent : accentColor },
+          { backgroundColor: isSelected ? colors.accent : accentColor },
         ]}
       />
       <Text
         numberOfLines={1}
         style={[
           styles.labelText,
-          { color: isSelected ? Colors.accent : Colors.white },
+          { color: isSelected ? colors.accent : colors.textPrimary },
           isSelected && { fontWeight: "800", fontSize: 9.5 },
         ]}
       >
@@ -42,19 +44,19 @@ const getLabelCoord = (feature) => {
   if (!feature.coords || feature.coords.length === 0) return null;
   if (feature.renderType === "marker") return feature.coords[0];
 
-  // For polylines (rivers/canals), place marker at the middle point so they don't all cluster at the mouth/origin
   const midIndex = Math.floor(feature.coords.length / 2);
   return feature.coords[midIndex] || feature.coords[0];
 };
 
 export default function GeoMapView({ rivers, onFeaturePress, selectedFeatureId }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const mapRef = useRef(null);
 
   const handlePress = (feature) => {
     if (onFeaturePress) onFeaturePress(feature);
   };
 
-  // Automatically zoom & fit the map to the displayed features
   useEffect(() => {
     if (!rivers || rivers.length === 0 || !mapRef.current) return;
 
@@ -104,12 +106,12 @@ export default function GeoMapView({ rivers, onFeaturePress, selectedFeatureId }
         const labelCoord = getLabelCoord(feature);
 
         if (feature.renderType === "polygon" && feature.coords?.length >= 3) {
-          const fill = (feature.color || Colors.accent) + "44";
+          const fill = (feature.color || colors.accent) + "44";
           return (
             <View key={key}>
               <Polygon
                 coordinates={feature.coords}
-                strokeColor={isSelected ? Colors.accent : feature.color || Colors.accent}
+                strokeColor={isSelected ? colors.accent : feature.color || colors.accent}
                 fillColor={fill}
                 strokeWidth={isSelected ? 3 : 2}
                 tappable
@@ -147,7 +149,7 @@ export default function GeoMapView({ rivers, onFeaturePress, selectedFeatureId }
           <View key={key}>
             <Polyline
               coordinates={feature.coords}
-              strokeColor={isSelected ? Colors.accent : feature.color}
+              strokeColor={isSelected ? colors.accent : feature.color}
               strokeWidth={isSelected ? 5 : 3.5}
               tappable
               onPress={() => handlePress(feature)}
@@ -168,50 +170,51 @@ export default function GeoMapView({ rivers, onFeaturePress, selectedFeatureId }
   );
 }
 
-const styles = StyleSheet.create({
-  map: {
-    width: "100%",
-    height: "100%",
-  },
-  labelContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 3.5,
-    paddingHorizontal: 7,
-    borderRadius: 8,
-    borderWidth: 1,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.35,
-        shadowRadius: 3,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
-  selectedLabelContainer: {
-    borderColor: Colors.accent,
-    borderWidth: 1.5,
-    transform: [{ scale: 1.08 }],
-    ...Platform.select({
-      android: {
-        elevation: 6,
-      },
-    }),
-  },
-  labelIndicatorDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 5,
-  },
-  labelText: {
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 0.2,
-    includeFontPadding: false,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    map: {
+      width: "100%",
+      height: "100%",
+    },
+    labelContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 3.5,
+      paddingHorizontal: 7,
+      borderRadius: 8,
+      borderWidth: 1,
+      ...Platform.select({
+        ios: {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.25,
+          shadowRadius: 3,
+        },
+        android: {
+          elevation: 4,
+        },
+      }),
+    },
+    selectedLabelContainer: {
+      borderColor: colors.accent,
+      borderWidth: 1.5,
+      transform: [{ scale: 1.08 }],
+      ...Platform.select({
+        android: {
+          elevation: 6,
+        },
+      }),
+    },
+    labelIndicatorDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      marginRight: 5,
+    },
+    labelText: {
+      fontSize: 9,
+      fontWeight: "700",
+      letterSpacing: 0.2,
+      includeFontPadding: false,
+    },
+  });

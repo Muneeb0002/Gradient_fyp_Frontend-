@@ -4,32 +4,29 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
 import Paper2ResultView from "../../../components/economics/Paper2ResultView";
 import AppDecor from "../../../components/shared/AppDecor";
 import ScreenHeader from "../../../components/shared/ScreenHeader";
 import SectionCard from "../../../components/shared/SectionCard";
 import SubjectResultActions from "../../../components/shared/SubjectResultActions";
-
-import Colors from "../../../constants/Colors";
 import Typography from "../../../constants/Typography";
 import { getPaper2Session } from "../../../lib/economicsPaper2Session";
 import { backToSubjectHub } from "../../../lib/subjectNavigation";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
 export default function EconomicsPaperTwoResultScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [session, setSession] = useState(null);
 
-  // ✅ KEY FIX: paramsRef se latest params hamesha milenge
-  // chahe useFocusEffect ka callback stale closure mein ho
   const paramsRef = useRef(params);
   paramsRef.current = params;
 
   useFocusEffect(
     useCallback(() => {
       const load = async () => {
-        // ✅ Ref se read karo — har focus pe fresh value milegi
         const currentSection = paramsRef.current?.section ?? null;
 
         if (currentSection === "A" || currentSection === "B") {
@@ -38,25 +35,22 @@ export default function EconomicsPaperTwoResultScreen() {
           return;
         }
 
-        // Fallback agar koi param na ho
         const a = await getPaper2Session("A");
         const b = await getPaper2Session("B");
         setSession(a || b);
       };
 
-      // ✅ Pehle reset karo taake purana data flash na kare
       setSession(null);
       load();
-    }, []) // ✅ Empty deps — ref se fresh params milti hain
+    }, [])
   );
 
-  const section   = session?.section   ?? "A";
+  const section = session?.section ?? "A";
   const inputMode = session?.inputMode ?? "image";
-  const query     = session?.query     ?? "";
+  const query = session?.query ?? "";
   const imageUris = Array.isArray(session?.imageUris) ? session.imageUris : [];
   const apiResult = session?.apiResult;
 
-  // Sirf is section ka result lo
   let result = null;
 
   if (Array.isArray(apiResult)) {
@@ -71,20 +65,18 @@ export default function EconomicsPaperTwoResultScreen() {
     }
   }
 
-  // Still loading
   if (session === null) {
     return (
       <View style={styles.centerScreen}>
-        <Text style={{ color: Colors.textMuted }}>Loading result…</Text>
+        <Text style={{ color: colors.textMuted }}>Loading result…</Text>
       </View>
     );
   }
 
-  // No result found
   if (!result) {
     return (
       <View style={styles.centerScreen}>
-        <MaterialCommunityIcons name="alert-circle-outline" size={40} color={Colors.textMuted} />
+        <MaterialCommunityIcons name="alert-circle-outline" size={40} color={colors.textMuted} />
         <Text style={styles.errorText}>
           No result found for Section {section}.{"\n"}Please go back and try again.
         </Text>
@@ -99,7 +91,7 @@ export default function EconomicsPaperTwoResultScreen() {
         : "Image"
       : "Text";
 
-  const showQuery  = !!query.trim() && inputMode === "text";
+  const showQuery = !!query.trim() && inputMode === "text";
   const showImages = imageUris.length > 0;
 
   const inputHref =
@@ -109,7 +101,7 @@ export default function EconomicsPaperTwoResultScreen() {
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -165,7 +157,7 @@ export default function EconomicsPaperTwoResultScreen() {
               <MaterialCommunityIcons
                 name="comment-question-outline"
                 size={28}
-                color={Colors.textMuted}
+                color={colors.textMuted}
               />
               <Text style={styles.emptyPromptText}>No question details saved.</Text>
             </View>
@@ -186,66 +178,67 @@ export default function EconomicsPaperTwoResultScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  centerScreen: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: Colors.backgroundStart,
-  },
-  errorText: {
-    color: Colors.textMuted,
-    marginTop: 12,
-    textAlign: "center",
-    paddingHorizontal: 32,
-  },
-  scroll: {
-    paddingHorizontal: 22,
-    paddingBottom: 48,
-    paddingTop: 8,
-  },
-  imageStack: { gap: 12 },
-  imageWrap: {
-    borderRadius: 16,
-    overflow: "hidden",
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    position: "relative",
-  },
-  imageIndex: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    zIndex: 1,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: Colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  imageIndexText: {
-    color: Colors.backgroundStart,
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  questionImage: { width: "100%", height: 220 },
-  gap: { marginTop: 14 },
-  questionText: {
-    color: Colors.textSecondary,
-    ...Typography.bodySmall,
-    lineHeight: 22,
-  },
-  emptyPrompt: {
-    alignItems: "center",
-    paddingVertical: 20,
-    marginBottom: 8,
-  },
-  emptyPromptText: {
-    color: Colors.textMuted,
-    marginTop: 8,
-    fontSize: 14,
-  },
-  resultWrap: { marginTop: 8 },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    centerScreen: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.backgroundStart,
+    },
+    errorText: {
+      color: colors.textMuted,
+      marginTop: 12,
+      textAlign: "center",
+      paddingHorizontal: 32,
+    },
+    scroll: {
+      paddingHorizontal: 22,
+      paddingBottom: 48,
+      paddingTop: 8,
+    },
+    imageStack: { gap: 12 },
+    imageWrap: {
+      borderRadius: 16,
+      overflow: "hidden",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      position: "relative",
+    },
+    imageIndex: {
+      position: "absolute",
+      top: 8,
+      left: 8,
+      zIndex: 1,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    imageIndexText: {
+      color: colors.buttonText,
+      fontSize: 12,
+      fontWeight: "900",
+    },
+    questionImage: { width: "100%", height: 220 },
+    gap: { marginTop: 14 },
+    questionText: {
+      color: colors.textSecondary,
+      ...Typography.bodySmall,
+      lineHeight: 22,
+    },
+    emptyPrompt: {
+      alignItems: "center",
+      paddingVertical: 20,
+      marginBottom: 8,
+    },
+    emptyPromptText: {
+      color: colors.textMuted,
+      marginTop: 8,
+      fontSize: 14,
+    },
+    resultWrap: { marginTop: 8 },
+  });

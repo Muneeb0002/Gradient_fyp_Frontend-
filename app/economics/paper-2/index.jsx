@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import EconomicsModeCard from "../../../components/economics/EconomicsModeCard";
 import AppDecor from "../../../components/shared/AppDecor";
 import ScreenHeader from "../../../components/shared/ScreenHeader";
-import Colors from "../../../constants/Colors";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
 const SECTIONS = [
   {
@@ -29,10 +29,12 @@ const SECTIONS = [
 
 export default function EconomicsPaperTwoScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -49,7 +51,7 @@ export default function EconomicsPaperTwoScreen() {
           />
 
           <View style={styles.syllabusChip}>
-            <MaterialCommunityIcons name="information-outline" size={18} color={Colors.accent} />
+            <MaterialCommunityIcons name="information-outline" size={18} color={colors.accent} />
             <Text style={styles.syllabusText}>
               Choose the section that matches your exam paper.
             </Text>
@@ -75,35 +77,36 @@ export default function EconomicsPaperTwoScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: 22,
-    paddingBottom: 48,
-    paddingTop: 8,
-  },
-  syllabusChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    alignSelf: "flex-start",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    marginBottom: 16,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  syllabusText: {
-    flex: 1,
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: "700",
-    lineHeight: 17,
-  },
-  grid: {
-    flexDirection: "column",
-    gap: 14,
-    width: "100%",
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scrollContent: {
+      paddingHorizontal: 22,
+      paddingBottom: 48,
+      paddingTop: 8,
+    },
+    syllabusChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      alignSelf: "flex-start",
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 999,
+      marginBottom: 16,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    syllabusText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: "700",
+      lineHeight: 17,
+    },
+    grid: {
+      flexDirection: "column",
+      gap: 14,
+      width: "100%",
+    },
+  });

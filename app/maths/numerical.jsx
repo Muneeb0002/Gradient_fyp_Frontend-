@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -17,13 +18,15 @@ import QuestionInput from "../../components/shared/QuestionInput";
 import ScreenHeader from "../../components/shared/ScreenHeader";
 import SectionCard from "../../components/shared/SectionCard";
 import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
-import Colors from "../../constants/Colors";
 import { openSubjectResult } from "../../lib/subjectNavigation";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 const MARK_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export default function MathsNumericalScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [query, setQuery] = useState("");
   const [marks, setMarks] = useState(null);
   const [marksError, setMarksError] = useState(false);
@@ -69,7 +72,7 @@ export default function MathsNumericalScreen() {
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -101,7 +104,7 @@ export default function MathsNumericalScreen() {
                 <MaterialCommunityIcons
                   name="information-outline"
                   size={20}
-                  color={Colors.accent}
+                  color={colors.accent}
                   style={{ marginRight: 8 }}
                 />
                 <Text style={styles.guidelinesTitle}>Syllabus & Input Guidance</Text>
@@ -109,7 +112,7 @@ export default function MathsNumericalScreen() {
               <MaterialCommunityIcons
                 name={showGuidelines ? "chevron-up" : "chevron-down"}
                 size={20}
-                color={Colors.textMuted}
+                color={colors.textMuted}
               />
             </Pressable>
 
@@ -118,27 +121,27 @@ export default function MathsNumericalScreen() {
                 <Text style={styles.guidelinesIntro}>
                   To receive a correct mark-scheme solution, follow these tips:
                 </Text>
-                
+
                 <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
+                  <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
                   <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>Scope: </Text>
+                    <Text style={styles.boldLabel}>Scope: </Text>
                     Perfect for algebra, quadratic equations, matrices, arithmetic, and word problems.
                   </Text>
                 </View>
 
                 <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="alert-circle-outline" size={16} color={Colors.accent} style={styles.guidelineIcon} />
+                  <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.accent} style={styles.guidelineIcon} />
                   <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>No Drawing: </Text>
-                    Do not submit graph plotting requests here. For questions asking to "draw", "plot", or "sketch", use the <Text style={{ fontWeight: "700", color: Colors.white }}>Image Question</Text> mode.
+                    <Text style={styles.boldLabel}>No Drawing: </Text>
+                    Do not submit graph plotting requests here. For questions asking to &quot;draw&quot;, &quot;plot&quot;, or &quot;sketch&quot;, use the <Text style={styles.boldLabel}>Image Question</Text> mode.
                   </Text>
                 </View>
 
                 <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="numeric" size={16} color={Colors.accent} style={styles.guidelineIcon} />
+                  <MaterialCommunityIcons name="numeric" size={16} color={colors.accent} style={styles.guidelineIcon} />
                   <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>Marks: </Text>
+                    <Text style={styles.boldLabel}>Marks: </Text>
                     Always select the correct marks (1-9) to calibrate the steps with the official mark scheme.
                   </Text>
                 </View>
@@ -171,23 +174,23 @@ export default function MathsNumericalScreen() {
 
             <View style={styles.marksRow}>
               {MARK_OPTIONS.map((m) => (
-                <Pressable
+                <TouchableOpacity
                   key={m}
+                  activeOpacity={0.8}
                   onPress={() => handleSelectMark(m)}
-                  style={[
-                    styles.markChip,
-                    marks === m && styles.markChipActive,
-                  ]}
+                  style={styles.markChipWrap}
                 >
-                  <Text
-                    style={[
-                      styles.markChipText,
-                      marks === m && styles.markChipTextActive,
-                    ]}
-                  >
-                    {m} marks
-                  </Text>
-                </Pressable>
+                  <View style={[styles.markChip, marks === m && styles.markChipActive]}>
+                    <Text
+                      style={[
+                        styles.markChipText,
+                        marks === m && styles.markChipTextActive,
+                      ]}
+                    >
+                      {m} marks
+                    </Text>
+                  </View>
+                </TouchableOpacity>
               ))}
             </View>
 
@@ -207,85 +210,88 @@ export default function MathsNumericalScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 22, paddingBottom: 32, paddingTop: 8 },
-  card: {
-    marginTop: 8,
-    borderRadius: 24,
-    padding: 18,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    ...Platform.select({
-      ios: { shadowColor: "#000", shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.22, shadowRadius: 14 },
-      android: { elevation: 8 },
-    }),
-  },
-  errorBox: { marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,0,0,0.1)', borderWidth: 1, borderColor: Colors.danger },
-  errorText: { color: Colors.danger, fontSize: 13, fontWeight: "700" },
-  marksLabel: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    fontWeight: "700",
-    marginTop: 16,
-    marginBottom: 10,
-    letterSpacing: 0.3,
-  },
-  marksRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 8 },
-  markChip: { width: "30%", marginBottom: 10, paddingVertical: 12, borderRadius: 14, alignItems: "center", backgroundColor: Colors.surfaceAlt, borderWidth: 1, borderColor: Colors.cardBorder },
-  markChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primaryDark },
-  markChipText: { color: Colors.textSecondary, fontWeight: "800", fontSize: 14 },
-  markChipTextActive: { color: Colors.white },
-  guidelinesCard: {
-    marginTop: 10,
-    marginBottom: 6,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    overflow: "hidden",
-  },
-  guidelinesHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 14,
-  },
-  guidelinesHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  guidelinesTitle: {
-    color: Colors.white,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  guidelinesContent: {
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.05)",
-  },
-  guidelinesIntro: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-    marginBottom: 10,
-    marginTop: 10,
-  },
-  guidelineRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 8,
-  },
-  guidelineIcon: {
-    marginRight: 8,
-    marginTop: 2,
-  },
-  guidelineText: {
-    flex: 1,
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scroll: { paddingHorizontal: 22, paddingBottom: 32, paddingTop: 8 },
+    card: {
+      marginTop: 8,
+      borderRadius: 24,
+      padding: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: { shadowColor: "#000", shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.14, shadowRadius: 14 },
+        android: { elevation: 4 },
+      }),
+    },
+    errorBox: { marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: colors.dangerSoft, borderWidth: 1, borderColor: colors.danger },
+    errorText: { color: colors.danger, fontSize: 13, fontWeight: "700" },
+    marksLabel: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "700",
+      marginTop: 16,
+      marginBottom: 10,
+      letterSpacing: 0.3,
+    },
+    marksRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 8 },
+    markChipWrap: { width: "30%", marginBottom: 10 },
+    markChip: { paddingVertical: 12, borderRadius: 14, alignItems: "center", backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.cardBorder },
+    markChipActive: { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+    markChipText: { color: colors.textSecondary, fontWeight: "800", fontSize: 14 },
+    markChipTextActive: { color: colors.buttonText },
+    guidelinesCard: {
+      marginTop: 10,
+      marginBottom: 6,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      overflow: "hidden",
+    },
+    guidelinesHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: 14,
+    },
+    guidelinesHeaderLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    guidelinesTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    guidelinesContent: {
+      paddingHorizontal: 14,
+      paddingBottom: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.rowDivider,
+    },
+    guidelinesIntro: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+      marginBottom: 10,
+      marginTop: 10,
+    },
+    guidelineRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      marginBottom: 8,
+    },
+    guidelineIcon: {
+      marginRight: 8,
+      marginTop: 2,
+    },
+    guidelineText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    boldLabel: { fontWeight: "700", color: colors.textPrimary },
+  });

@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import Colors from "../../constants/Colors";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function ChatGptHeader({
   onBack,
@@ -8,15 +8,16 @@ export default function ChatGptHeader({
   subtitle,
   accentTitle = false,
 }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
+
   return (
     <View style={styles.wrap}>
-      <Pressable
-        onPress={onBack}
-        hitSlop={12}
-        style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
-      >
-        <MaterialCommunityIcons name="arrow-left" size={22} color={Colors.white} />
-      </Pressable>
+      <TouchableOpacity activeOpacity={0.7} onPress={onBack} hitSlop={12}>
+        <View style={styles.backBtn}>
+          <MaterialCommunityIcons name="arrow-left" size={22} color={colors.textPrimary} />
+        </View>
+      </TouchableOpacity>
       <View style={styles.center}>
         <Text
           style={[styles.title, accentTitle && styles.titleAccent]}
@@ -35,35 +36,36 @@ export default function ChatGptHeader({
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingBottom: 14,
-    marginBottom: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(255,255,255,0.1)",
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  center: { flex: 1, alignItems: "center", paddingHorizontal: 8 },
-  title: {
-    color: Colors.white,
-    fontSize: 16,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  titleAccent: {
-    color: Colors.accent,
-  },
-  subtitle: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-    textAlign: "center",
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    wrap: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingBottom: 14,
+      marginBottom: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.rowDivider,
+    },
+    backBtn: {
+      width: 40,
+      height: 40,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    center: { flex: 1, alignItems: "center", paddingHorizontal: 8 },
+    title: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: "700",
+      textAlign: "center",
+    },
+    titleAccent: {
+      color: colors.accent,
+    },
+    subtitle: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginTop: 2,
+      textAlign: "center",
+    },
+  });

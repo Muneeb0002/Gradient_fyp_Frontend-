@@ -2,7 +2,7 @@ import { Tabs } from "expo-router";
 import { Platform, StyleSheet, View } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import Colors from "../../constants/Colors";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 function TabIcon({ name, library, focused, color }) {
   if (library === "ionic") {
@@ -24,6 +24,8 @@ function TabIcon({ name, library, focused, color }) {
 }
 
 export default function TabLayout() {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const haptic = () =>
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
@@ -32,8 +34,8 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: Colors.accent,
-        tabBarInactiveTintColor: Colors.textMuted,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarShowLabel: true,
         tabBarLabelStyle: styles.label,
         safeAreaInsets: { bottom: 0 },
@@ -83,28 +85,29 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  tabBar: {
-    backgroundColor: "rgba(11, 22, 40, 0.97)",
-    position: "absolute",
-    bottom: Platform.OS === "ios" ? 24 : 16,
-    left: 16,
-    right: 16,
-    height: 64,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: "rgba(79, 209, 197, 0.25)",
-    elevation: 12,
-    shadowColor: "#4FD1C5",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    paddingTop: 8,
-    paddingBottom: 8,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    tabBar: {
+      backgroundColor: colors.tabBarBg,
+      position: "absolute",
+      bottom: Platform.OS === "ios" ? 24 : 16,
+      left: 16,
+      right: 16,
+      height: 64,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.tabBarBorder,
+      elevation: 12,
+      shadowColor: colors.tabBarShadow,
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.2,
+      shadowRadius: 16,
+      paddingTop: 8,
+      paddingBottom: 8,
+    },
+    label: {
+      fontSize: 11,
+      fontWeight: "700",
+      marginBottom: 4,
+    },
+  });

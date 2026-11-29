@@ -1,8 +1,8 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useThemeStore } from "../../src/store/useThemeStore";
 import AppDecor from "../shared/AppDecor";
-import Colors from "../../constants/Colors";
 
 export default function ActivityScreenShell({
   children,
@@ -10,6 +10,8 @@ export default function ActivityScreenShell({
   refreshControl,
   contentStyle,
 }) {
+  const colors = useThemeStore((s) => s.colors);
+
   const body = scroll ? (
     <ScrollView
       showsVerticalScrollIndicator={false}
@@ -26,9 +28,9 @@ export default function ActivityScreenShell({
   return (
     <LinearGradient
       colors={[
-        Colors.backgroundStart,
-        Colors.backgroundMiddle,
-        Colors.backgroundEnd,
+        colors.backgroundStart,
+        colors.backgroundMiddle,
+        colors.backgroundEnd,
       ]}
       style={styles.root}
     >

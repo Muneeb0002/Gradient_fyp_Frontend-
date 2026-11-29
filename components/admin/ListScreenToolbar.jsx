@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
-import SearchField from "./SearchField";
-import Colors from "../../constants/Colors";
 import Typography from "../../constants/Typography";
+import { useThemedStyles } from "../../src/store/useThemeStore";
+import SearchField from "./SearchField";
 
 export default function ListScreenToolbar({
   total,
@@ -11,6 +11,8 @@ export default function ListScreenToolbar({
   placeholder,
   children,
 }) {
+  const styles = useThemedStyles(makeStyles);
+
   return (
     <View style={styles.wrap}>
       <View style={styles.countRow}>
@@ -25,25 +27,26 @@ export default function ListScreenToolbar({
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    marginBottom: 4,
-  },
-  countRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 6,
-    marginBottom: 10,
-  },
-  countLabel: {
-    color: Colors.textMuted,
-    ...Typography.caption,
-    textTransform: "none",
-    letterSpacing: 0,
-  },
-  countValue: {
-    color: Colors.accent,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    wrap: {
+      marginBottom: 4,
+    },
+    countRow: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 6,
+      marginBottom: 10,
+    },
+    countLabel: {
+      color: colors.textMuted,
+      ...Typography.caption,
+      textTransform: "none",
+      letterSpacing: 0,
+    },
+    countValue: {
+      color: colors.accent,
+      fontSize: 14,
+      fontWeight: "800",
+    },
+  });

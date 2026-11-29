@@ -1,20 +1,22 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useThemeStore } from "../../src/store/useThemeStore";
 import AppDecor from "./AppDecor";
 import AppLoader from "./AppLoader";
-import Colors from "../../constants/Colors";
 
 export default function FullScreenLoader({
   title = "Loading",
   subtitle = "Please wait a moment…",
 }) {
+  const colors = useThemeStore((s) => s.colors);
+
   return (
     <LinearGradient
       colors={[
-        Colors.backgroundStart,
-        Colors.backgroundMiddle,
-        Colors.backgroundEnd,
+        colors.backgroundStart,
+        colors.backgroundMiddle,
+        colors.backgroundEnd,
       ]}
       style={styles.root}
     >

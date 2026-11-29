@@ -15,7 +15,6 @@ import {
   SUPER_ADMIN_OVERVIEW_STATS,
   SUPER_ADMIN_PROFILE,
 } from "../../constants/adminPortalData";
-import Colors from "../../constants/Colors";
 import Typography from "../../constants/Typography";
 import { clearAuthSession } from "../../lib/authSession";
 import { usePortalAdmins } from "../../src/context/PortalAdminsContext";
@@ -23,10 +22,13 @@ import { usePortalStudents } from "../../src/context/PortalStudentsContext";
 import { useFetchAdminHistory, useFetchAdmins, useFetchUsers } from "../../src/hooks/useFetchAdminUsers";
 import usePortalProfile from "../../src/hooks/usePortalProfile";
 import usePortalRootBack from "../../src/hooks/usePortalRootBack";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function SuperAdminDashboardScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const profile = usePortalProfile(SUPER_ADMIN_PROFILE);
   const { admins } = usePortalAdmins();
   const { students } = usePortalStudents();
@@ -89,7 +91,7 @@ const historyCount = apiResponse?.total ?? MOCK_HISTORY.length ?? 0;
         subtitle: "Create & manage team",
         icon: "account-tie",
         count: adminsCount, // ✅ API data
-        colors: ["rgba(251, 191, 36, 0.18)", Colors.surface],
+        colors: ["rgba(251, 191, 36, 0.18)", colors.surface],
         onPress: () => router.push("/super-admin/admins"),
       },
       {
@@ -98,7 +100,7 @@ const historyCount = apiResponse?.total ?? MOCK_HISTORY.length ?? 0;
         subtitle: "Full student CRUD",
         icon: "school",
         count: usersCount, // ✅ API data
-        colors: ["rgba(96, 165, 250, 0.15)", Colors.surface],
+        colors: ["rgba(96, 165, 250, 0.15)", colors.surface],
         onPress: () => router.push("/super-admin/users"),
       },
       {
@@ -107,7 +109,7 @@ const historyCount = apiResponse?.total ?? MOCK_HISTORY.length ?? 0;
         subtitle: "Every AI session",
         icon: "message-text",
         count: historyCount, // ✅ API data
-        colors: ["rgba(167, 139, 250, 0.15)", Colors.surface],
+        colors: ["rgba(167, 139, 250, 0.15)", colors.surface],
         onPress: () => router.push("/super-admin/history"),
       },
       {
@@ -115,11 +117,11 @@ const historyCount = apiResponse?.total ?? MOCK_HISTORY.length ?? 0;
         title: "New admin",
         subtitle: "Add team member",
         icon: "account-plus",
-        colors: ["rgba(79, 209, 197, 0.18)", Colors.surface],
+        colors: ["rgba(79, 209, 197, 0.18)", colors.surface],
         onPress: () => router.push("/super-admin/admins/create"),
       },
     ],
-    [adminsCount, usersCount, historyCount, router],
+    [adminsCount, usersCount, historyCount, router, colors.surface],
   );
 
   const handleLogout = async () => {
@@ -177,14 +179,15 @@ const historyCount = apiResponse?.total ?? MOCK_HISTORY.length ?? 0;
   );
 }
 
-const styles = StyleSheet.create({
-  sectionLabel: {
-    color: Colors.textMuted,
-    ...Typography.sectionLabel,
-    marginBottom: 12,
-    marginTop: 4,
-  },
-  sectionGap: {
-    marginTop: 20,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    sectionLabel: {
+      color: colors.textMuted,
+      ...Typography.sectionLabel,
+      marginBottom: 12,
+      marginTop: 4,
+    },
+    sectionGap: {
+      marginTop: 20,
+    },
+  });

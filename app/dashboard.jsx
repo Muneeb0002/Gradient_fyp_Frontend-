@@ -12,6 +12,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,28 +23,31 @@ import AppDecor from "../components/shared/AppDecor";
 import SectionHeading from "../components/shared/SectionHeading";
 import SubjectCard from "../components/shared/SubjectCard";
 import ThemedConfirmModal from "../components/shared/ThemedConfirmModal";
-import Colors from "../constants/Colors";
 import { clearAuthSession } from "../lib/authSession";
 import { getProfile } from "../lib/storage";
 import useChatHistory from "../src/hooks/useChatHistory";
 import useExitOnBack from "../src/hooks/useExitOnBack";
 import { useNotifications } from "../src/hooks/useNotifications";
+import { useThemeStore, useThemedStyles } from "../src/store/useThemeStore";
 
 export default function Dashboard() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const authMessage = params?.authMessage;
   const queryClient = useQueryClient();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [displayName, setDisplayName] = useState("Abdullah Rana");
   const [photoUri, setPhotoUri] = useState("");
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
-  const [showBanner, setShowBanner] = useState(Boolean(authMessage));
+  const [dismissedMsg, setDismissedMsg] = useState(null);
+  const showBanner = Boolean(authMessage) && dismissedMsg !== authMessage;
   const { exitVisible, setExitVisible, confirmExit } = useExitOnBack(true);
-  
+
   const { data: count, isLoading, isError } = useChatHistory();
   const { unreadCount } = useNotifications();
-  
+
   const totalCount = isLoading ? "..." : isError ? "0" : count?.count ?? 0;
 
   useFocusEffect(
@@ -56,9 +60,8 @@ export default function Dashboard() {
   );
 
   useEffect(() => {
-    setShowBanner(Boolean(authMessage));
     if (!authMessage) return;
-    const timer = setTimeout(() => setShowBanner(false), 2600);
+    const timer = setTimeout(() => setDismissedMsg(authMessage), 2600);
     return () => clearTimeout(timer);
   }, [authMessage]);
 
@@ -81,9 +84,9 @@ export default function Dashboard() {
   return (
     <LinearGradient
       colors={[
-        Colors.backgroundStart,
-        Colors.backgroundMiddle,
-        Colors.backgroundEnd,
+        colors.backgroundStart,
+        colors.backgroundMiddle,
+        colors.backgroundEnd,
       ]}
       style={{ flex: 1 }}
     >
@@ -103,19 +106,8 @@ export default function Dashboard() {
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28, paddingTop: 12 }}
         >
           {showBanner ? (
-            <View
-              style={{
-                marginBottom: 18,
-                padding: 14,
-                borderRadius: 20,
-                backgroundColor: "rgba(79, 209, 197, 0.12)",
-                borderWidth: 1,
-                borderColor: "rgba(79, 209, 197, 0.35)",
-              }}
-            >
-              <Text style={{ color: Colors.accent, fontWeight: "800" }}>
-                {authMessage}
-              </Text>
+            <View style={styles.banner}>
+              <Text style={styles.bannerText}>{authMessage}</Text>
             </View>
           ) : null}
 
@@ -128,7 +120,7 @@ export default function Dashboard() {
               ]}
             >
               <LinearGradient
-                colors={[Colors.primaryDark, Colors.primary]}
+                colors={[colors.primaryDark, colors.primary]}
                 style={styles.avatarRing}
               >
                 <Image
@@ -147,7 +139,7 @@ export default function Dashboard() {
                   <MaterialCommunityIcons
                     name="chevron-right"
                     size={18}
-                    color={Colors.textMuted}
+                    color={colors.textMuted}
                   />
                 </View>
                 <Text style={styles.profileName} numberOfLines={1}>
@@ -162,21 +154,16 @@ export default function Dashboard() {
                 unreadCount={unreadCount}
                 onPress={() => setShowNotificationsModal(true)}
               />
-              <Pressable
-                onPress={handleLogout} // Pehle wala replace logic ab handleLogout mein hai
-                style={styles.iconBtn}
-                hitSlop={8}
-              >
-                {/* Aapka Logout Icon yahan aayega */}
-                <Ionicons name="log-out-outline" size={24} color={Colors.white} />
-              </Pressable>
+              <TouchableOpacity activeOpacity={0.8} onPress={handleLogout} hitSlop={8}>
+                <View style={styles.iconBtn}>
+                  <Ionicons name="log-out-outline" size={24} color={colors.textPrimary} />
+                </View>
+              </TouchableOpacity>
             </View>
           </View>
 
-
-
           <LinearGradient
-            colors={["rgba(63,183,168,0.25)", "rgba(79,209,197,0.08)"]}
+            colors={[colors.accentGradientStart, colors.accentGradientEnd]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.statCard}
@@ -186,14 +173,11 @@ export default function Dashboard() {
                 <MaterialCommunityIcons
                   name="chart-box-outline"
                   size={26}
-                  color={Colors.accent}
+                  color={colors.accent}
                 />
-           
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
-                <Text style={{ color: Colors.textSecondary, fontSize: 13 }}>
-                  Total questions asked
-                </Text>
+                <Text style={styles.statLabel}>Total questions asked</Text>
                 <Text style={styles.statNumber}>{totalCount}</Text>
               </View>
               <View style={[styles.statBadge, { marginLeft: 10 }]}>
@@ -201,7 +185,6 @@ export default function Dashboard() {
               </View>
             </View>
           </LinearGradient>
-
 
           <SectionHeading title="Your subjects" icon="view-grid-outline" />
 
@@ -237,22 +220,22 @@ export default function Dashboard() {
 
           <RecentActivityHome />
 
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => router.push("/onboarding")}
-            style={({ pressed }) => [
-              styles.tourBtn,
-              pressed && { opacity: 0.9 },
-            ]}
+            style={{ marginTop: 20 }}
           >
-            <View style={styles.tourBtnInner}>
-              <MaterialCommunityIcons
-                name="play-circle-outline"
-                size={22}
-                color={Colors.accent}
-              />
-              <Text style={styles.tourBtnText}>Replay intro tour</Text>
+            <View style={styles.tourBtn}>
+              <View style={styles.tourBtnInner}>
+                <MaterialCommunityIcons
+                  name="play-circle-outline"
+                  size={22}
+                  color={colors.accent}
+                />
+                <Text style={styles.tourBtnText}>Replay intro tour</Text>
+              </View>
             </View>
-          </Pressable>
+          </TouchableOpacity>
         </ScrollView>
 
         <NotificationsInboxModal
@@ -274,27 +257,20 @@ export default function Dashboard() {
               </Text>
 
               <View style={styles.modalActions}>
-                <Pressable
+                <TouchableOpacity
+                  activeOpacity={0.85}
                   onPress={() => setShowLogoutModal(false)}
-                  style={({ pressed }) => [
-                    styles.modalBtn,
-                    styles.modalBtnCancel,
-                    pressed && { opacity: 0.9 },
-                  ]}
                 >
-                  <Text style={styles.modalBtnCancelText}>Cancel</Text>
-                </Pressable>
+                  <View style={[styles.modalBtn, styles.modalBtnCancel]}>
+                    <Text style={styles.modalBtnCancelText}>Cancel</Text>
+                  </View>
+                </TouchableOpacity>
 
-                <Pressable
-                  onPress={confirmLogout}
-                  style={({ pressed }) => [
-                    styles.modalBtn,
-                    styles.modalBtnDanger,
-                    pressed && { opacity: 0.9 },
-                  ]}
-                >
-                  <Text style={styles.modalBtnDangerText}>Logout</Text>
-                </Pressable>
+                <TouchableOpacity activeOpacity={0.85} onPress={confirmLogout}>
+                  <View style={[styles.modalBtn, styles.modalBtnDanger]}>
+                    <Text style={styles.modalBtnDangerText}>Logout</Text>
+                  </View>
+                </TouchableOpacity>
               </View>
             </View>
           </View>
@@ -304,246 +280,208 @@ export default function Dashboard() {
   );
 }
 
-const styles = StyleSheet.create({
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 22,
-  },
-  profilePress: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    marginRight: 8,
-    paddingVertical: 4,
-    paddingRight: 8,
-  },
-  profileText: {
-    flex: 1,
-    marginLeft: 12,
-    minWidth: 0,
-  },
-  profileTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  helloLabel: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  profileName: {
-    color: Colors.accent,
-    fontWeight: "800",
-    fontSize: 18,
-    marginTop: 2,
-  },
-  profileRole: {
-    color: Colors.textMuted,
-    fontSize: 13,
-    marginTop: 2,
-  },
-  avatarRing: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    padding: 2,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  avatarImg: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: Colors.surface,
-  },
-  iconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statCard: {
-    borderRadius: 22,
-    padding: 2,
-    marginBottom: 24,
-    ...Platform.select({
-      ios: {
-        shadowColor: Colors.primary,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.2,
-        shadowRadius: 12,
-      },
-      android: { elevation: 6 },
-    }),
-  },
-  statInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surface,
-    borderRadius: 20,
-    padding: 16,
-  },
-  statIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: Colors.surfaceAlt,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  statNumber: {
-    color: Colors.white,
-    fontSize: 32,
-    fontWeight: "800",
-    marginTop: 4,
-  },
-  statBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  statBadgeText: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  sectionHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    marginLeft: 8,
-    color: Colors.accent,
-    fontSize: 17,
-    fontWeight: "800",
-  },
-  viewAllText: {
-    color: Colors.textMuted,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  recentCard: {
-    borderRadius: 20,
-    padding: 16,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  recentRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 14,
-  },
-  recentDot: {
-    width: 4,
-    height: 28,
-    borderRadius: 2,
-    marginRight: 12,
-  },
-  recentText: {
-    flex: 1,
-    color: Colors.white,
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: "500",
-  },
-  tourBtn: {
-    marginTop: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    backgroundColor: Colors.surfaceAlt,
-    overflow: "hidden",
-  },
-  tourBtnInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    width: "100%",
-  },
-  tourBtnText: {
-    marginLeft: 10,
-    color: Colors.accent,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
-  modalCard: {
-    borderRadius: 22,
-    padding: 18,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  modalTitle: {
-    color: Colors.white,
-    fontSize: 22,
-    fontWeight: "800",
-  },
-  modalText: {
-    color: Colors.textSecondary,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 8,
-  },
-  modalActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    marginTop: 20,
-    gap: 10,
-  },
-  modalBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  modalBtnCancel: {
-    borderColor: Colors.cardBorder,
-    backgroundColor: Colors.surfaceAlt,
-  },
-  modalBtnDanger: {
-    borderColor: Colors.primaryDark,
-    backgroundColor: Colors.primary,
-  },
-  modalBtnCancelText: {
-    color: Colors.textSecondary,
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  modalBtnDangerText: {
-    color: Colors.white,
-    fontWeight: "800",
-    fontSize: 14,
-  },
-  modalBtnOk: {
-    borderColor: "transparent",
-    backgroundColor: "transparent",
-    paddingHorizontal: 8,
-  },
-  modalBtnOkText: {
-    color: Colors.accent,
-    fontWeight: "800",
-    fontSize: 15,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    banner: {
+      marginBottom: 18,
+      padding: 14,
+      borderRadius: 20,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    bannerText: {
+      color: colors.accent,
+      fontWeight: "800",
+    },
+    topRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 22,
+    },
+    profilePress: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      marginRight: 8,
+      paddingVertical: 4,
+      paddingRight: 8,
+    },
+    profileText: {
+      flex: 1,
+      marginLeft: 12,
+      minWidth: 0,
+    },
+    profileTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    helloLabel: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: "600",
+    },
+    profileName: {
+      color: colors.accent,
+      fontWeight: "800",
+      fontSize: 18,
+      marginTop: 2,
+    },
+    profileRole: {
+      color: colors.textMuted,
+      fontSize: 13,
+      marginTop: 2,
+    },
+    avatarRing: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      padding: 2,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    avatarImg: {
+      width: 50,
+      height: 50,
+      borderRadius: 25,
+      backgroundColor: colors.surface,
+    },
+    iconBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    statCard: {
+      borderRadius: 22,
+      padding: 2,
+      marginBottom: 24,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.16,
+          shadowRadius: 12,
+        },
+        android: { elevation: 4 },
+      }),
+    },
+    statInner: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: 16,
+    },
+    statIconWrap: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    statLabel: { color: colors.textSecondary, fontSize: 13 },
+    statNumber: {
+      color: colors.textPrimary,
+      fontSize: 32,
+      fontWeight: "800",
+      marginTop: 4,
+    },
+    statBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    statBadgeText: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: "700",
+    },
+    tourBtn: {
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      backgroundColor: colors.surfaceAlt,
+      overflow: "hidden",
+    },
+    tourBtnInner: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      width: "100%",
+    },
+    tourBtnText: {
+      marginLeft: 10,
+      color: colors.accent,
+      fontSize: 15,
+      fontWeight: "700",
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: colors.backdrop,
+      justifyContent: "center",
+      paddingHorizontal: 24,
+    },
+    modalCard: {
+      borderRadius: 22,
+      padding: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    modalTitle: {
+      color: colors.textPrimary,
+      fontSize: 22,
+      fontWeight: "800",
+    },
+    modalText: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      lineHeight: 22,
+      marginTop: 8,
+    },
+    modalActions: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      marginTop: 20,
+      gap: 10,
+    },
+    modalBtn: {
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    modalBtnCancel: {
+      borderColor: colors.cardBorder,
+      backgroundColor: colors.surfaceAlt,
+    },
+    modalBtnDanger: {
+      borderColor: colors.primaryDark,
+      backgroundColor: colors.primary,
+    },
+    modalBtnCancelText: {
+      color: colors.textSecondary,
+      fontWeight: "700",
+      fontSize: 14,
+    },
+    modalBtnDangerText: {
+      color: colors.buttonText,
+      fontWeight: "800",
+      fontSize: 14,
+    },
+  });

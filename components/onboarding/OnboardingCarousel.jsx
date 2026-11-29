@@ -2,20 +2,20 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Dimensions,
   FlatList,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ONBOARDING_SLIDES } from "../../constants/onboardingSlides";
-import Colors from "../../constants/Colors";
 import { setOnboardingComplete } from "../../lib/storage";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 import AppDecor from "../shared/AppDecor";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -27,21 +27,26 @@ function triggerLight() {
   }
 }
 
-const iconShadow =
-  Platform.OS === "android"
-    ? { elevation: 12 }
-    : {
-        shadowColor: Colors.accent,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.35,
-        shadowRadius: 16,
-      };
-
 export default function OnboardingCarousel() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const listRef = useRef(null);
   const [index, setIndex] = useState(0);
   const lastIndex = TOTAL - 1;
+
+  const iconShadow = useMemo(
+    () =>
+      Platform.OS === "android"
+        ? { elevation: 8 }
+        : {
+            shadowColor: colors.accent,
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.28,
+            shadowRadius: 16,
+          },
+    [colors.accent]
+  );
 
   const finish = useCallback(async () => {
     triggerLight();
@@ -71,9 +76,9 @@ export default function OnboardingCarousel() {
   return (
     <LinearGradient
       colors={[
-        Colors.backgroundStart,
-        Colors.backgroundMiddle,
-        Colors.backgroundEnd,
+        colors.backgroundStart,
+        colors.backgroundMiddle,
+        colors.backgroundEnd,
       ]}
       style={{ flex: 1 }}
     >
@@ -85,22 +90,17 @@ export default function OnboardingCarousel() {
             <MaterialCommunityIcons
               name="map-marker-path"
               size={14}
-              color={Colors.accent}
+              color={colors.accent}
             />
             <Text style={styles.stepText}>
               Step {index + 1} of {TOTAL}
             </Text>
           </View>
-          <Pressable
-            onPress={finish}
-            style={({ pressed }) => [
-              styles.skipBtn,
-              pressed && { opacity: 0.85 },
-            ]}
-            hitSlop={12}
-          >
-            <Text style={styles.skipLabel}>Skip</Text>
-          </Pressable>
+          <TouchableOpacity activeOpacity={0.8} onPress={finish} hitSlop={12}>
+            <View style={styles.skipBtn}>
+              <Text style={styles.skipLabel}>Skip</Text>
+            </View>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.flexOne}>
@@ -134,7 +134,7 @@ export default function OnboardingCarousel() {
               <View style={[styles.slide, { width: SCREEN_WIDTH }]}>
                 <View style={styles.iconWrap}>
                   <LinearGradient
-                    colors={[Colors.primaryDark, Colors.primary, Colors.accent]}
+                    colors={[colors.primaryDark, colors.primary, colors.accent]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={[styles.iconRing, iconShadow]}
@@ -143,7 +143,7 @@ export default function OnboardingCarousel() {
                       <MaterialCommunityIcons
                         name={item.icon}
                         size={68}
-                        color={Colors.accent}
+                        color={colors.accent}
                       />
                     </View>
                   </LinearGradient>
@@ -167,7 +167,7 @@ export default function OnboardingCarousel() {
                   styles.dot,
                   i === index && styles.dotActive,
                   i === index && {
-                    backgroundColor: Colors.accent,
+                    backgroundColor: colors.accent,
                     width: 28,
                   },
                 ]}
@@ -175,9 +175,9 @@ export default function OnboardingCarousel() {
             ))}
           </View>
 
-          <Pressable onPress={goNext} style={styles.ctaOuter}>
+          <TouchableOpacity activeOpacity={0.85} onPress={goNext} style={styles.ctaOuter}>
             <LinearGradient
-              colors={[Colors.primary, Colors.primaryDark]}
+              colors={[colors.primary, colors.primaryDark]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.ctaGradient}
@@ -188,164 +188,165 @@ export default function OnboardingCarousel() {
               <MaterialCommunityIcons
                 name={index === lastIndex ? "check" : "chevron-right"}
                 size={22}
-                color={Colors.white}
+                color={colors.buttonText}
               />
             </LinearGradient>
-          </Pressable>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     </LinearGradient>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-  },
-  flexOne: {
-    flex: 1,
-  },
-  list: {
-    flex: 1,
-  },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 8,
-  },
-  stepPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  stepText: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  skipBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  skipLabel: {
-    color: Colors.textMuted,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  slide: {
-    paddingHorizontal: 28,
-    paddingTop: 8,
-    paddingBottom: 12,
-    justifyContent: "center",
-  },
-  iconWrap: {
-    alignItems: "center",
-    marginBottom: 28,
-  },
-  iconRing: {
-    borderRadius: 999,
-    padding: 3,
-  },
-  iconInner: {
-    width: 136,
-    height: 136,
-    borderRadius: 999,
-    backgroundColor: Colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  textCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    paddingVertical: 22,
-    paddingHorizontal: 20,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.25,
-        shadowRadius: 12,
-      },
-      android: { elevation: 6 },
-    }),
-  },
-  title: {
-    color: Colors.white,
-    fontSize: 22,
-    fontWeight: "800",
-    textAlign: "center",
-    lineHeight: 30,
-    letterSpacing: 0.2,
-  },
-  subtitle: {
-    color: Colors.textSecondary,
-    fontSize: 15,
-    textAlign: "center",
-    lineHeight: 24,
-    marginTop: 10,
-  },
-  footer: {
-    paddingHorizontal: 28,
-    paddingBottom: 12,
-    paddingTop: 8,
-  },
-  dotsRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 18,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.cardBorder,
-    opacity: 0.7,
-  },
-  dotActive: {
-    opacity: 1,
-  },
-  ctaOuter: {
-    borderRadius: 16,
-    overflow: "hidden",
-    ...Platform.select({
-      ios: {
-        shadowColor: Colors.primary,
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.35,
-        shadowRadius: 10,
-      },
-      android: { elevation: 8 },
-    }),
-  },
-  ctaGradient: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-  },
-  ctaText: {
-    color: Colors.white,
-    fontSize: 17,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    safe: {
+      flex: 1,
+    },
+    flexOne: {
+      flex: 1,
+    },
+    list: {
+      flex: 1,
+    },
+    topRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 20,
+      paddingTop: 4,
+      paddingBottom: 8,
+    },
+    stepPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    stepText: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: "600",
+    },
+    skipBtn: {
+      paddingVertical: 8,
+      paddingHorizontal: 16,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    skipLabel: {
+      color: colors.textMuted,
+      fontSize: 14,
+      fontWeight: "600",
+    },
+    slide: {
+      paddingHorizontal: 28,
+      paddingTop: 8,
+      paddingBottom: 12,
+      justifyContent: "center",
+    },
+    iconWrap: {
+      alignItems: "center",
+      marginBottom: 28,
+    },
+    iconRing: {
+      borderRadius: 999,
+      padding: 3,
+    },
+    iconInner: {
+      width: 136,
+      height: 136,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    textCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      paddingVertical: 22,
+      paddingHorizontal: 20,
+      ...Platform.select({
+        ios: {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.16,
+          shadowRadius: 12,
+        },
+        android: { elevation: 4 },
+      }),
+    },
+    title: {
+      color: colors.textPrimary,
+      fontSize: 22,
+      fontWeight: "800",
+      textAlign: "center",
+      lineHeight: 30,
+      letterSpacing: 0.2,
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      textAlign: "center",
+      lineHeight: 24,
+      marginTop: 10,
+    },
+    footer: {
+      paddingHorizontal: 28,
+      paddingBottom: 12,
+      paddingTop: 8,
+    },
+    dotsRow: {
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 18,
+    },
+    dot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.cardBorder,
+      opacity: 0.7,
+    },
+    dotActive: {
+      opacity: 1,
+    },
+    ctaOuter: {
+      borderRadius: 16,
+      overflow: "hidden",
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.25,
+          shadowRadius: 10,
+        },
+        android: { elevation: 6 },
+      }),
+    },
+    ctaGradient: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingVertical: 16,
+      paddingHorizontal: 24,
+    },
+    ctaText: {
+      color: colors.buttonText,
+      fontSize: 17,
+      fontWeight: "800",
+      letterSpacing: 0.4,
+    },
+  });

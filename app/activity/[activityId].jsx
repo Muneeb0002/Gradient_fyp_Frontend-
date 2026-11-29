@@ -2,26 +2,28 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo } from "react";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import ActivityScreenShell from "../../components/activity/ActivityScreenShell";
-import ChatGptHeader from "../../components/activity/ChatGptHeader";
-import ChatSidebarRow from "../../components/activity/ChatSidebarRow";
 import {
   ActivityEmpty,
   ActivityError,
   ActivityLoading,
 } from "../../components/activity/ActivityStateViews";
-import Colors from "../../constants/Colors";
-import { sanitizeDisplayText } from "../../lib/displayText";
+import ChatGptHeader from "../../components/activity/ChatGptHeader";
+import ChatSidebarRow from "../../components/activity/ChatSidebarRow";
 import {
   chatToSidebarItem,
   decodeTopicKey,
   getChatsForTopic,
   normalizeChats,
 } from "../../lib/chatHistoryUtils";
+import { sanitizeDisplayText } from "../../lib/displayText";
 import useChatHistory from "../../src/hooks/useChatHistory";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 /** Same question — multiple sessions (ChatGPT-style thread list) */
 export default function ActivitySessionsScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const { activityId } = useLocalSearchParams();
   const id = Array.isArray(activityId) ? activityId[0] : activityId;
   const topicQuery = decodeTopicKey(id);
@@ -32,7 +34,7 @@ export default function ActivitySessionsScreen() {
   const chats = useMemo(() => normalizeChats(data), [data]);
   const sessions = useMemo(
     () => getChatsForTopic(chats, topicQuery),
-    [chats, topicQuery],
+    [chats, topicQuery]
   );
   const items = useMemo(() => sessions.map(chatToSidebarItem), [sessions]);
 
@@ -42,7 +44,7 @@ export default function ActivitySessionsScreen() {
         <RefreshControl
           refreshing={isRefetching}
           onRefresh={refetch}
-          tintColor={Colors.accent}
+          tintColor={colors.accent}
         />
       }
     >
@@ -100,20 +102,21 @@ export default function ActivitySessionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  topicBox: {
-    backgroundColor: "rgba(255,255,255,0.04)",
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-  },
-  topicText: {
-    color: Colors.accent,
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: "600",
-  },
-  list: { marginTop: 4 },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    topicBox: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 14,
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    topicText: {
+      color: colors.accent,
+      fontSize: 15,
+      lineHeight: 22,
+      fontWeight: "600",
+    },
+    list: { marginTop: 4 },
+  });

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
-import Colors from "../../constants/Colors";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function InputField({
   label,
@@ -13,64 +13,84 @@ export default function InputField({
   error,
   ...rest
 }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const controlled = value !== undefined && onChangeText !== undefined;
   const [passwordHidden, setPasswordHidden] = useState(true);
   const effectiveSecure = passwordToggle ? passwordHidden : secureTextEntry;
 
   return (
-    <View style={{ marginBottom: 16 }}>
-      <Text
-        style={{ color: Colors.textSecondary, marginBottom: 8, fontSize: 14, fontWeight: "500" }}
-      >
-        {label}
-      </Text>
+    <View style={styles.wrapper}>
+      <Text style={styles.label}>{label}</Text>
 
-      <View style={{ position: "relative" }}>
+      <View style={styles.inputWrap}>
         <TextInput
           {...rest}
           placeholder={placeholder}
-          placeholderTextColor={Colors.textMuted}
+          placeholderTextColor={colors.textMuted}
           secureTextEntry={effectiveSecure}
           {...(controlled ? { value, onChangeText } : {})}
-          style={{
-            backgroundColor: Colors.surface,
-            borderWidth: 1,
-            borderColor: error ? Colors.danger : Colors.cardBorder,
-            color: Colors.textPrimary,
-            paddingVertical: 14,
-            paddingLeft: 16,
-            paddingRight: passwordToggle ? 48 : 16,
-            borderRadius: 16,
-            fontSize: 15,
-          }}
+          style={[
+            styles.input,
+            error ? styles.inputError : null,
+            passwordToggle ? styles.inputWithToggle : null,
+          ]}
         />
         {passwordToggle ? (
           <Pressable
             onPress={() => setPasswordHidden((h) => !h)}
             hitSlop={10}
-            style={{
-              position: "absolute",
-              right: 12,
-              top: 0,
-              bottom: 0,
-              justifyContent: "center",
-            }}
+            style={styles.toggleBtn}
             accessibilityLabel={passwordHidden ? "Show password" : "Hide password"}
           >
             <Ionicons
               name={passwordHidden ? "eye-outline" : "eye-off-outline"}
               size={22}
-              color={Colors.textSecondary}
+              color={colors.textSecondary}
             />
           </Pressable>
         ) : null}
       </View>
 
-      {error ? (
-        <Text style={{ color: Colors.danger, fontSize: 12, marginTop: 6, fontWeight: "600" }}>
-          {error}
-        </Text>
-      ) : null}
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
 }
+
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    wrapper: { marginBottom: 16 },
+    label: {
+      color: colors.textSecondary,
+      marginBottom: 8,
+      fontSize: 14,
+      fontWeight: "500",
+    },
+    inputWrap: { position: "relative" },
+    input: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      color: colors.textPrimary,
+      paddingVertical: 14,
+      paddingLeft: 16,
+      paddingRight: 16,
+      borderRadius: 16,
+      fontSize: 15,
+    },
+    inputError: { borderColor: colors.danger },
+    inputWithToggle: { paddingRight: 48 },
+    toggleBtn: {
+      position: "absolute",
+      right: 12,
+      top: 0,
+      bottom: 0,
+      justifyContent: "center",
+    },
+    errorText: {
+      color: colors.danger,
+      fontSize: 12,
+      marginTop: 6,
+      fontWeight: "600",
+    },
+  });

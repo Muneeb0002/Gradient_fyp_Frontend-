@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import StartupSplash from "../components/startup/StartupSplash";
-import Colors from "../constants/Colors";
 import {
   configureNotificationHandler,
   ensureDefaultNotificationChannel,
@@ -14,6 +14,7 @@ import {
 } from "../lib/notifications";
 import { PortalStudentsProvider } from "../src/context/PortalStudentsContext";
 import { NOTIFICATIONS_QUERY_KEY } from "../src/hooks/useNotifications";
+import { useThemeStore, useThemedStyles } from "../src/store/useThemeStore";
 import "../global.css";
 
 configureNotificationHandler();
@@ -26,6 +27,8 @@ const queryClient = new QueryClient();
 
 export default function RootLayout() {
   const [showSplash, setShowSplash] = useState(true);
+  const mode = useThemeStore((s) => s.mode);
+  const styles = useThemedStyles(makeStyles);
 
   useEffect(() => {
     try {
@@ -52,6 +55,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <PortalStudentsProvider>
         <SafeAreaProvider>
+          <StatusBar style={mode === "light" ? "dark" : "light"} />
           <View style={styles.root}>
             <Stack screenOptions={{ headerShown: false }} />
             {showSplash ? (
@@ -64,9 +68,10 @@ export default function RootLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Colors.backgroundStart,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.backgroundStart,
+    },
+  });

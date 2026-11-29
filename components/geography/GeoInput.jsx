@@ -5,11 +5,14 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
-import Colors from "../../constants/Colors";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function GeoInput({ onSubmit, compact = false, onFocus }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [text, setText] = useState("");
 
   const handleClear = () => {
@@ -32,12 +35,12 @@ export default function GeoInput({ onSubmit, compact = false, onFocus }) {
         <MaterialCommunityIcons
           name="map-search-outline"
           size={20}
-          color={Colors.accent}
+          color={colors.accent}
           style={styles.searchIcon}
         />
         <TextInput
           placeholder="e.g. Indus River, Thar Desert, Tarbela Dam..."
-          placeholderTextColor={Colors.textMuted}
+          placeholderTextColor={colors.textMuted}
           value={text}
           onChangeText={setText}
           onFocus={onFocus}
@@ -51,112 +54,99 @@ export default function GeoInput({ onSubmit, compact = false, onFocus }) {
             <MaterialCommunityIcons
               name="close-circle"
               size={18}
-              color={Colors.textMuted}
+              color={colors.textMuted}
             />
           </Pressable>
         ) : null}
-        <Pressable
-          onPress={handleAction}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.inlineActionBtn,
-            pressed && { opacity: 0.8 },
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="arrow-right-bold"
-            size={18}
-            color={Colors.white}
-          />
-        </Pressable>
+        <TouchableOpacity activeOpacity={0.8} onPress={handleAction} hitSlop={8}>
+          <View style={styles.inlineActionBtn}>
+            <MaterialCommunityIcons
+              name="arrow-right-bold"
+              size={18}
+              color={colors.buttonText}
+            />
+          </View>
+        </TouchableOpacity>
       </View>
 
-      <Pressable
-        onPress={handleAction}
-        style={({ pressed }) => [
-          styles.analyzeBtn,
-          pressed && styles.analyzeBtnPressed,
-        ]}
-      >
-        <MaterialCommunityIcons
-          name="compass-outline"
-          size={20}
-          color={Colors.white}
-          style={{ marginRight: 8 }}
-        />
-        <Text style={styles.analyzeBtnText}>Analyze & Visualize</Text>
-      </Pressable>
+      <TouchableOpacity activeOpacity={0.85} onPress={handleAction}>
+        <View style={styles.analyzeBtn}>
+          <MaterialCommunityIcons
+            name="compass-outline"
+            size={20}
+            color={colors.buttonText}
+            style={{ marginRight: 8 }}
+          />
+          <Text style={styles.analyzeBtnText}>Analyze & Visualize</Text>
+        </View>
+      </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    width: "100%",
-  },
-  label: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "600",
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    minHeight: 52,
-  },
-  searchIcon: {
-    marginRight: 8,
-  },
-  input: {
-    flex: 1,
-    color: Colors.white,
-    fontSize: 15,
-    paddingVertical: 12,
-  },
-  clearBtn: {
-    padding: 4,
-    marginRight: 4,
-  },
-  inlineActionBtn: {
-    backgroundColor: Colors.primary,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 4,
-  },
-  analyzeBtn: {
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 14,
-    borderRadius: 16,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: Colors.primaryDark,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  analyzeBtnPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.99 }],
-  },
-  analyzeBtnText: {
-    color: Colors.white,
-    fontWeight: "700",
-    fontSize: 15,
-    letterSpacing: 0.3,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    wrapper: {
+      width: "100%",
+    },
+    label: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: "600",
+      marginTop: 4,
+      marginBottom: 8,
+    },
+    inputContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      borderRadius: 16,
+      paddingHorizontal: 12,
+      minHeight: 52,
+    },
+    searchIcon: {
+      marginRight: 8,
+    },
+    input: {
+      flex: 1,
+      color: colors.textPrimary,
+      fontSize: 15,
+      paddingVertical: 12,
+    },
+    clearBtn: {
+      padding: 4,
+      marginRight: 4,
+    },
+    inlineActionBtn: {
+      backgroundColor: colors.primary,
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      alignItems: "center",
+      justifyContent: "center",
+      marginLeft: 4,
+    },
+    analyzeBtn: {
+      backgroundColor: colors.primary,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 14,
+      borderRadius: 16,
+      marginTop: 12,
+      borderWidth: 1,
+      borderColor: colors.primaryDark,
+      shadowColor: colors.primary,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    analyzeBtnText: {
+      color: colors.buttonText,
+      fontSize: 15,
+      fontWeight: "800",
+    },
+  });

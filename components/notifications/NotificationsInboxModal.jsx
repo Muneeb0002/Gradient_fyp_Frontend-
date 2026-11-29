@@ -8,15 +8,16 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
-import Colors from "../../constants/Colors";
 import Typography from "../../constants/Typography";
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
 } from "../../src/hooks/useNotifications";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 function formatRelativeTime(isoDate) {
   if (!isoDate) return "";
@@ -35,6 +36,8 @@ function formatRelativeTime(isoDate) {
 }
 
 export default function NotificationsInboxModal({ visible, onClose }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const {
     notifications,
     unreadCount,
@@ -69,51 +72,46 @@ export default function NotificationsInboxModal({ visible, onClose }) {
     const timeLabel = formatRelativeTime(item?.createdAt);
 
     return (
-      <Pressable
-        onPress={() => handlePressItem(item)}
-        style={({ pressed }) => [
-          styles.itemCard,
-          unread ? styles.itemCardUnread : styles.itemCardRead,
-          pressed && { opacity: 0.9 },
-        ]}
-      >
-        <View style={[styles.itemIconBox, unread && styles.itemIconBoxUnread]}>
-          <MaterialCommunityIcons
-            name={isBroadcast ? "bullhorn-outline" : "bell-ring-outline"}
-            size={20}
-            color={unread ? Colors.accent : Colors.textMuted}
-          />
-        </View>
-
-        <View style={styles.itemBodyCol}>
-          <View style={styles.itemTopRow}>
-            <Text
-              style={[styles.itemTitle, unread && styles.itemTitleUnread]}
-              numberOfLines={1}
-            >
-              {item?.title || "Notification"}
-            </Text>
-            {markingId === item?._id ? (
-              <ActivityIndicator size="small" color={Colors.accent} />
-            ) : unread ? (
-              <View style={styles.unreadDot} />
-            ) : null}
+      <TouchableOpacity activeOpacity={0.85} onPress={() => handlePressItem(item)}>
+        <View style={[styles.itemCard, unread ? styles.itemCardUnread : styles.itemCardRead]}>
+          <View style={[styles.itemIconBox, unread && styles.itemIconBoxUnread]}>
+            <MaterialCommunityIcons
+              name={isBroadcast ? "bullhorn-outline" : "bell-ring-outline"}
+              size={20}
+              color={unread ? colors.accent : colors.textMuted}
+            />
           </View>
 
-          <Text style={styles.itemBody} numberOfLines={3}>
-            {item?.body || ""}
-          </Text>
+          <View style={styles.itemBodyCol}>
+            <View style={styles.itemTopRow}>
+              <Text
+                style={[styles.itemTitle, unread && styles.itemTitleUnread]}
+                numberOfLines={1}
+              >
+                {item?.title || "Notification"}
+              </Text>
+              {markingId === item?._id ? (
+                <ActivityIndicator size="small" color={colors.accent} />
+              ) : unread ? (
+                <View style={styles.unreadDot} />
+              ) : null}
+            </View>
 
-          <View style={styles.itemMetaRow}>
-            {timeLabel ? (
-              <Text style={styles.itemTime}>{timeLabel}</Text>
-            ) : null}
-            <Text style={unread ? styles.unreadTag : styles.readTag}>
-              {unread ? "Tap to mark read" : "Read"}
+            <Text style={styles.itemBody} numberOfLines={3}>
+              {item?.body || ""}
             </Text>
+
+            <View style={styles.itemMetaRow}>
+              {timeLabel ? (
+                <Text style={styles.itemTime}>{timeLabel}</Text>
+              ) : null}
+              <Text style={unread ? styles.unreadTag : styles.readTag}>
+                {unread ? "Tap to mark read" : "Read"}
+              </Text>
+            </View>
           </View>
         </View>
-      </Pressable>
+      </TouchableOpacity>
     );
   };
 
@@ -142,47 +140,41 @@ export default function NotificationsInboxModal({ visible, onClose }) {
                 ) : null}
               </View>
 
-              <Pressable
-                onPress={onClose}
-                hitSlop={10}
-                style={({ pressed }) => [
-                  styles.closeBtn,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Ionicons name="close" size={20} color={Colors.textSecondary} />
-              </Pressable>
+              <TouchableOpacity activeOpacity={0.8} onPress={onClose} hitSlop={10}>
+                <View style={styles.closeBtn}>
+                  <Ionicons name="close" size={20} color={colors.textSecondary} />
+                </View>
+              </TouchableOpacity>
             </View>
 
             {unreadCount > 0 ? (
               <View style={styles.actionBar}>
-                <Pressable
+                <TouchableOpacity
+                  activeOpacity={0.82}
                   onPress={() => markAllRead()}
                   disabled={isMarkingAll}
-                  style={({ pressed }) => [
-                    styles.markAllBtn,
-                    pressed && !isMarkingAll && { opacity: 0.85 },
-                  ]}
                 >
-                  {isMarkingAll ? (
-                    <ActivityIndicator size="small" color={Colors.accent} />
-                  ) : (
-                    <>
-                      <MaterialCommunityIcons
-                        name="check-all"
-                        size={16}
-                        color={Colors.accent}
-                      />
-                      <Text style={styles.markAllText}>Mark all as read</Text>
-                    </>
-                  )}
-                </Pressable>
+                  <View style={styles.markAllBtn}>
+                    {isMarkingAll ? (
+                      <ActivityIndicator size="small" color={colors.accent} />
+                    ) : (
+                      <>
+                        <MaterialCommunityIcons
+                          name="check-all"
+                          size={16}
+                          color={colors.accent}
+                        />
+                        <Text style={styles.markAllText}>Mark all as read</Text>
+                      </>
+                    )}
+                  </View>
+                </TouchableOpacity>
               </View>
             ) : null}
 
             {isLoading && notifications.length === 0 ? (
               <View style={styles.stateBox}>
-                <ActivityIndicator size="large" color={Colors.accent} />
+                <ActivityIndicator size="large" color={colors.accent} />
                 <Text style={styles.stateText}>Loading notifications...</Text>
               </View>
             ) : isError && notifications.length === 0 ? (
@@ -190,20 +182,16 @@ export default function NotificationsInboxModal({ visible, onClose }) {
                 <MaterialCommunityIcons
                   name="wifi-off"
                   size={34}
-                  color={Colors.textMuted}
+                  color={colors.textMuted}
                 />
                 <Text style={styles.stateText}>
                   Could not load notifications right now.
                 </Text>
-                <Pressable
-                  onPress={() => void refetch()}
-                  style={({ pressed }) => [
-                    styles.retryBtn,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <Text style={styles.retryBtnText}>Retry</Text>
-                </Pressable>
+                <TouchableOpacity activeOpacity={0.85} onPress={() => void refetch()}>
+                  <View style={styles.retryBtn}>
+                    <Text style={styles.retryBtnText}>Retry</Text>
+                  </View>
+                </TouchableOpacity>
               </View>
             ) : (
               <FlatList
@@ -223,7 +211,7 @@ export default function NotificationsInboxModal({ visible, onClose }) {
                   <RefreshControl
                     refreshing={isRefetching}
                     onRefresh={() => void refetch()}
-                    tintColor={Colors.accent}
+                    tintColor={colors.accent}
                   />
                 }
                 ListEmptyComponent={
@@ -231,7 +219,7 @@ export default function NotificationsInboxModal({ visible, onClose }) {
                     <MaterialCommunityIcons
                       name="bell-sleep-outline"
                       size={36}
-                      color={Colors.textMuted}
+                      color={colors.textMuted}
                     />
                     <Text style={styles.stateText}>No notifications yet.</Text>
                   </View>
@@ -245,211 +233,211 @@ export default function NotificationsInboxModal({ visible, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.68)",
-  },
-  dismissLayer: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  center: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 36,
-  },
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    paddingHorizontal: 18,
-    paddingBottom: 18,
-    maxHeight: "80%",
-    overflow: "hidden",
-  },
-  accentBar: {
-    height: 3,
-    backgroundColor: Colors.accent,
-    marginHorizontal: -18,
-    marginBottom: 14,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
-  headerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flex: 1,
-  },
-  modalTitle: {
-    color: Colors.white,
-    fontSize: 19,
-    fontWeight: "800",
-  },
-  unreadPill: {
-    backgroundColor: "rgba(79,209,197,0.16)",
-    borderWidth: 1,
-    borderColor: "rgba(79,209,197,0.35)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  unreadPillText: {
-    color: Colors.accent,
-    fontSize: 11,
-    fontWeight: "800",
-  },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  actionBar: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    marginBottom: 10,
-  },
-  markAllBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: "rgba(79,209,197,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(79,209,197,0.28)",
-  },
-  markAllText: {
-    color: Colors.accent,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  list: {
-    flexGrow: 0,
-  },
-  listContent: {
-    gap: 10,
-    paddingBottom: 4,
-  },
-  emptyListContent: {
-    paddingVertical: 20,
-  },
-  itemCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    padding: 13,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 12,
-  },
-  itemCardUnread: {
-    backgroundColor: "rgba(79,209,197,0.08)",
-    borderColor: "rgba(79,209,197,0.32)",
-  },
-  itemCardRead: {
-    backgroundColor: Colors.surfaceAlt,
-    borderColor: Colors.cardBorder,
-  },
-  itemIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  itemIconBoxUnread: {
-    borderColor: "rgba(79,209,197,0.35)",
-  },
-  itemBodyCol: {
-    flex: 1,
-    minWidth: 0,
-  },
-  itemTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    marginBottom: 4,
-  },
-  itemTitle: {
-    color: Colors.textSecondary,
-    ...Typography.cardTitle,
-    fontSize: 14,
-    flex: 1,
-  },
-  itemTitleUnread: {
-    color: Colors.white,
-    fontWeight: "800",
-  },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.accent,
-  },
-  itemBody: {
-    color: Colors.textSecondary,
-    ...Typography.bodySmall,
-    lineHeight: 19,
-  },
-  itemMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 8,
-  },
-  itemTime: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  unreadTag: {
-    color: Colors.accent,
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  readTag: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  stateBox: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 32,
-    gap: 10,
-  },
-  stateText: {
-    color: Colors.textSecondary,
-    fontSize: 14,
-    textAlign: "center",
-  },
-  retryBtn: {
-    marginTop: 4,
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 12,
-    backgroundColor: Colors.primary,
-  },
-  retryBtnText: {
-    color: Colors.white,
-    fontWeight: "800",
-    fontSize: 13,
-  },
-});
-
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.backdrop,
+    },
+    dismissLayer: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    center: {
+      ...StyleSheet.absoluteFillObject,
+      justifyContent: "center",
+      paddingHorizontal: 18,
+      paddingVertical: 36,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      paddingHorizontal: 18,
+      paddingBottom: 18,
+      maxHeight: "80%",
+      overflow: "hidden",
+    },
+    accentBar: {
+      height: 3,
+      backgroundColor: colors.accent,
+      marginHorizontal: -18,
+      marginBottom: 14,
+    },
+    headerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 10,
+    },
+    headerLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      flex: 1,
+    },
+    modalTitle: {
+      color: colors.textPrimary,
+      fontSize: 19,
+      fontWeight: "800",
+    },
+    unreadPill: {
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 10,
+    },
+    unreadPillText: {
+      color: colors.accent,
+      fontSize: 11,
+      fontWeight: "800",
+    },
+    closeBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    actionBar: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      marginBottom: 10,
+    },
+    markAllBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 10,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    markAllText: {
+      color: colors.accent,
+      fontSize: 12,
+      fontWeight: "700",
+    },
+    list: {
+      flexGrow: 0,
+    },
+    listContent: {
+      gap: 10,
+      paddingBottom: 4,
+    },
+    emptyListContent: {
+      paddingVertical: 20,
+    },
+    itemCard: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      padding: 13,
+      borderRadius: 16,
+      borderWidth: 1,
+      gap: 12,
+    },
+    itemCardUnread: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    itemCardRead: {
+      backgroundColor: colors.surfaceAlt,
+      borderColor: colors.cardBorder,
+    },
+    itemIconBox: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    itemIconBoxUnread: {
+      borderColor: colors.accentBorder,
+    },
+    itemBodyCol: {
+      flex: 1,
+      minWidth: 0,
+    },
+    itemTopRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+      marginBottom: 4,
+    },
+    itemTitle: {
+      color: colors.textSecondary,
+      ...Typography.cardTitle,
+      fontSize: 14,
+      flex: 1,
+    },
+    itemTitleUnread: {
+      color: colors.textPrimary,
+      fontWeight: "800",
+    },
+    unreadDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.accent,
+    },
+    itemBody: {
+      color: colors.textSecondary,
+      ...Typography.bodySmall,
+      lineHeight: 19,
+    },
+    itemMetaRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 8,
+    },
+    itemTime: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    unreadTag: {
+      color: colors.accent,
+      fontSize: 11,
+      fontWeight: "700",
+    },
+    readTag: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    stateBox: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 32,
+      gap: 10,
+    },
+    stateText: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      textAlign: "center",
+    },
+    retryBtn: {
+      marginTop: 4,
+      paddingHorizontal: 18,
+      paddingVertical: 9,
+      borderRadius: 12,
+      backgroundColor: colors.primary,
+    },
+    retryBtnText: {
+      color: colors.buttonText,
+      fontWeight: "800",
+      fontSize: 13,
+    },
+  });

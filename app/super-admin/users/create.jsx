@@ -6,7 +6,6 @@ import PrimaryButton from "../../../components/auth/PrimaryButton";
 import AdminScreenShell from "../../../components/admin/AdminScreenShell";
 import PortalPageHeader from "../../../components/admin/PortalPageHeader";
 import SectionCard from "../../../components/shared/SectionCard";
-import Colors from "../../../constants/Colors";
 import { PORTAL_ALERTS } from "../../../constants/portalAlertMessages";
 import {
   validatePortalAdminName,
@@ -15,9 +14,11 @@ import {
 } from "../../../lib/formValidation";
 import { usePortalStudents } from "../../../src/context/PortalStudentsContext";
 import usePortalAlert from "../../../src/hooks/usePortalAlert";
+import { useThemedStyles } from "../../../src/store/useThemeStore";
 
 export default function CreateStudentScreen() {
   const router = useRouter();
+  const styles = useThemedStyles(makeStyles);
   const { addStudent } = usePortalStudents();
   const [form, setForm] = useState({
     firstName: "",
@@ -129,7 +130,8 @@ export default function CreateStudentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  verifyRow: { marginTop: 8, paddingVertical: 8 },
-  verifyLabel: { color: Colors.accent, fontWeight: "700", fontSize: 14 },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    verifyRow: { marginTop: 8, paddingVertical: 8 },
+    verifyLabel: { color: colors.accent, fontWeight: "700", fontSize: 14 },
+  });

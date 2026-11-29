@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 
@@ -15,42 +15,43 @@ import AdminScreenShell from "../../../components/admin/AdminScreenShell";
 import ListScreenToolbar from "../../../components/admin/ListScreenToolbar";
 import PortalPageHeader from "../../../components/admin/PortalPageHeader";
 import StudentPasswordModal from "../../../components/admin/StudentPasswordModal";
-import Colors from "../../../constants/Colors";
 import { PORTAL_ALERTS } from "../../../constants/portalAlertMessages";
 import { useFetchAdminUsers } from "../../../src/hooks/useFetchAdminUsers";
 import usePortalAlert from "../../../src/hooks/usePortalAlert";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
-function StudentRow({ item, onPassword }) {
+function StudentRow({ item, onPassword, colors, styles }) {
   return (
-    <Pressable
+    <TouchableOpacity
+      activeOpacity={0.85}
       onPress={() => onPassword(item)}
-      style={({ pressed }) => [
-        styles.row,
-        pressed && { opacity: 0.9 },
-      ]}
     >
-      <View style={styles.avatar}>
-        <Text style={styles.initials}>
-          {(item.firstName?.[0] || "").toUpperCase()}
-          {(item.lastName?.[0] || "").toUpperCase()}
-        </Text>
-      </View>
+      <View style={styles.row}>
+        <View style={styles.avatar}>
+          <Text style={styles.initials}>
+            {(item.firstName?.[0] || "").toUpperCase()}
+            {(item.lastName?.[0] || "").toUpperCase()}
+          </Text>
+        </View>
 
-      <View style={styles.info}>
-        <Text style={styles.name}>
-          {item.firstName} {item.lastName}
-        </Text>
-        <Text style={styles.email}>{item.email}</Text>
-        <Text style={styles.hint}>Tap to reset password</Text>
-      </View>
+        <View style={styles.info}>
+          <Text style={styles.name}>
+            {item.firstName} {item.lastName}
+          </Text>
+          <Text style={styles.email}>{item.email}</Text>
+          <Text style={styles.hint}>Tap to reset password</Text>
+        </View>
 
-      <MaterialCommunityIcons name="key-outline" size={22} color={Colors.accent} />
-    </Pressable>
+        <MaterialCommunityIcons name="key-outline" size={22} color={colors.accent} />
+      </View>
+    </TouchableOpacity>
   );
 }
 
 export default function AdminStudentsScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [query, setQuery] = useState("");
   const [passwordTarget, setPasswordTarget] = useState(null);
 
@@ -59,7 +60,7 @@ export default function AdminStudentsScreen() {
   // ✅ FIX: better naming + direct access
   const { mutate, data, isPending, isError } = useFetchAdminUsers();
 
-  const students = data?.data ?? [];
+  const students = useMemo(() => data?.data ?? [], [data?.data]);
 
   // ✅ single function for fetching
   const loadStudents = () => {
@@ -71,6 +72,7 @@ export default function AdminStudentsScreen() {
 
   useEffect(() => {
     loadStudents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ✅ stable filtering
@@ -109,7 +111,7 @@ export default function AdminStudentsScreen() {
         <MaterialCommunityIcons
           name="information-outline"
           size={18}
-          color={Colors.accent}
+          color={colors.accent}
         />
         <Text style={styles.noticeText}>
           You can reset student passwords. Only Super Admin can add/remove students.
@@ -119,8 +121,8 @@ export default function AdminStudentsScreen() {
       {/* LOADING */}
       {isPending && (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.accent} />
-          <Text style={{ color: Colors.textMuted, marginTop: 10 }}>
+          <ActivityIndicator size="large" color={colors.accent} />
+          <Text style={{ color: colors.textMuted, marginTop: 10 }}>
             Loading students...
           </Text>
         </View>
@@ -129,7 +131,7 @@ export default function AdminStudentsScreen() {
       {/* ERROR */}
       {isError && (
         <View style={styles.center}>
-          <Text style={{ color: "red" }}>
+          <Text style={{ color: colors.danger }}>
             Failed to fetch students. Try again.
           </Text>
         </View>
@@ -141,13 +143,13 @@ export default function AdminStudentsScreen() {
           data={filtered}
           keyExtractor={(item) => item._id?.toString()}
           renderItem={({ item }) => (
-            <StudentRow item={item} onPassword={setPasswordTarget} />
+            <StudentRow item={item} onPassword={setPasswordTarget} colors={colors} styles={styles} />
           )}
           refreshControl={
             <RefreshControl
               refreshing={isPending}
               onRefresh={loadStudents}
-              tintColor={Colors.accent}
+              tintColor={colors.accent}
             />
           }
           contentContainerStyle={styles.list}
@@ -187,74 +189,75 @@ export default function AdminStudentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  shell: { flex: 1, paddingBottom: 0 },
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    shell: { flex: 1, paddingBottom: 0 },
 
-  center: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    center: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+    },
 
-  notice: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    padding: 12,
-    borderRadius: 14,
-    marginBottom: 12,
-    backgroundColor: "rgba(79, 209, 197, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(79, 209, 197, 0.25)",
-  },
+    notice: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+      padding: 12,
+      borderRadius: 14,
+      marginBottom: 12,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
 
-  noticeText: {
-    flex: 1,
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: "500",
-  },
+    noticeText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 18,
+      fontWeight: "500",
+    },
 
-  list: { paddingBottom: 24 },
+    list: { paddingBottom: 24 },
 
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    borderRadius: 18,
-    marginBottom: 10,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 16,
+      borderRadius: 18,
+      marginBottom: 10,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
 
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceAlt,
-  },
+    avatar: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceAlt,
+    },
 
-  initials: {
-    color: Colors.accent,
-    fontWeight: "800",
-    fontSize: 16,
-  },
+    initials: {
+      color: colors.accent,
+      fontWeight: "800",
+      fontSize: 16,
+    },
 
-  info: { flex: 1, marginLeft: 12, marginRight: 8 },
+    info: { flex: 1, marginLeft: 12, marginRight: 8 },
 
-  name: { color: Colors.white, fontWeight: "700", fontSize: 15 },
+    name: { color: colors.textPrimary, fontWeight: "700", fontSize: 15 },
 
-  email: { color: Colors.textSecondary, fontSize: 12, marginTop: 2 },
+    email: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
 
-  hint: { color: Colors.textMuted, fontSize: 11, marginTop: 4 },
+    hint: { color: colors.textMuted, fontSize: 11, marginTop: 4 },
 
-  empty: {
-    color: Colors.textMuted,
-    textAlign: "center",
-    marginTop: 32,
-  },
-});
+    empty: {
+      color: colors.textMuted,
+      textAlign: "center",
+      marginTop: 32,
+    },
+  });

@@ -8,12 +8,12 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Colors from "../../constants/Colors";
 import { fetchConceptByKey } from "../../src/maths.api.js/fetchConceptByKey.api";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 function ConceptPanel({ conceptKey, onClose }) {
-  // react-query handles the fetch, loading state, error state, and caches
-  // the result so re-opening the same concept doesn't hit the API again.
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const {
     data: concept,
     isLoading,
@@ -22,7 +22,7 @@ function ConceptPanel({ conceptKey, onClose }) {
     queryKey: ["mathConcept", conceptKey],
     queryFn: () => fetchConceptByKey(conceptKey),
     enabled: !!conceptKey,
-    staleTime: 1000 * 60 * 30, // concepts are static-ish, cache for 30 min
+    staleTime: 1000 * 60 * 30,
   });
 
   if (isLoading) {
@@ -34,7 +34,7 @@ function ConceptPanel({ conceptKey, onClose }) {
             <Text style={styles.conceptClose}>Close</Text>
           </TouchableOpacity>
         </View>
-        <ActivityIndicator color={Colors.accent} style={{ marginTop: 6 }} />
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 6 }} />
       </View>
     );
   }
@@ -68,6 +68,7 @@ function ConceptPanel({ conceptKey, onClose }) {
 }
 
 export default function MathImageStepList({ steps = [] }) {
+  const styles = useThemedStyles(makeStyles);
   const [openStepIndex, setOpenStepIndex] = useState(null);
 
   const toggleConcept = (index, key) => {
@@ -118,91 +119,94 @@ export default function MathImageStepList({ steps = [] }) {
   );
 }
 
-const styles = StyleSheet.create({
-  stepsHint: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginBottom: 14,
-    lineHeight: 17,
-  },
-  stepBlock: { marginBottom: 4 },
-  stepContainer: {
-    marginBottom: 8,
-    borderLeftWidth: 2,
-    borderLeftColor: Colors.accent,
-    paddingLeft: 15,
-    paddingVertical: 4,
-  },
-  stepContainerActive: { borderLeftColor: Colors.primary },
-  stepHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-  stepHeader: {
-    color: Colors.accent,
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    marginBottom: 4,
-  },
-  stepDesc: { color: Colors.textSecondary, fontSize: 14, marginBottom: 8 },
-  expressionBox: {
-    backgroundColor: "rgba(255,255,255,0.05)",
-    padding: 12,
-    borderRadius: 10,
-  },
-  expressionText: {
-    color: Colors.white,
-    fontSize: 16,
-    fontWeight: "700",
-    lineHeight: 24,
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
-  },
-  viewConceptTag: { color: Colors.accent, fontSize: 11, fontWeight: "700" },
-  conceptBox: {
-    marginLeft: 15,
-    marginBottom: 16,
-    marginTop: 4,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: "rgba(79, 209, 197, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(79, 209, 197, 0.35)",
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.accent,
-  },
-  conceptHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  conceptSectionTitle: {
-    color: Colors.accent,
-    fontWeight: "800",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
-  conceptClose: { color: Colors.danger, fontWeight: "700", fontSize: 13 },
-  conceptTitle: {
-    color: Colors.white,
-    fontSize: 16,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
-  conceptExplanation: {
-    color: Colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  conceptExample: {
-    color: Colors.accent,
-    fontSize: 13,
-    fontStyle: "italic",
-    marginTop: 8,
-  },
-  conceptError: { color: Colors.danger, fontSize: 13 },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    stepsHint: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginBottom: 14,
+      lineHeight: 17,
+    },
+    stepBlock: { marginBottom: 4 },
+    stepContainer: {
+      marginBottom: 8,
+      borderLeftWidth: 2,
+      borderLeftColor: colors.accent,
+      paddingLeft: 15,
+      paddingVertical: 4,
+    },
+    stepContainerActive: { borderLeftColor: colors.primary },
+    stepHeaderRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8,
+    },
+    stepHeader: {
+      color: colors.accent,
+      fontSize: 12,
+      fontWeight: "800",
+      textTransform: "uppercase",
+      marginBottom: 4,
+    },
+    stepDesc: { color: colors.textSecondary, fontSize: 14, marginBottom: 8 },
+    expressionBox: {
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      padding: 12,
+      borderRadius: 10,
+    },
+    expressionText: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: "700",
+      lineHeight: 24,
+      fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+    },
+    viewConceptTag: { color: colors.accent, fontSize: 11, fontWeight: "700" },
+    conceptBox: {
+      marginLeft: 15,
+      marginBottom: 16,
+      marginTop: 4,
+      padding: 14,
+      borderRadius: 14,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      borderLeftWidth: 3,
+      borderLeftColor: colors.accent,
+    },
+    conceptHeaderRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    conceptSectionTitle: {
+      color: colors.accent,
+      fontWeight: "800",
+      fontSize: 12,
+      textTransform: "uppercase",
+      letterSpacing: 0.6,
+    },
+    conceptClose: { color: colors.danger, fontWeight: "700", fontSize: 13 },
+    conceptTitle: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: "700",
+      marginBottom: 6,
+    },
+    conceptExplanation: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      lineHeight: 21,
+    },
+    conceptExample: {
+      color: colors.accent,
+      fontSize: 13,
+      fontStyle: "italic",
+      marginTop: 8,
+    },
+    conceptError: { color: colors.danger, fontSize: 13 },
+  });

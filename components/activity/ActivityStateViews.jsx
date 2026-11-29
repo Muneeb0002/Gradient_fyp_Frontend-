@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 import AppLoader from "../shared/AppLoader";
-import Colors from "../../constants/Colors";
 
 export function ActivityLoading({
   message = "Loading",
@@ -9,7 +9,7 @@ export function ActivityLoading({
   compact = false,
 }) {
   return (
-    <View style={[styles.center, compact && styles.centerCompact]}>
+    <View style={compact ? { paddingVertical: 16 } : { paddingVertical: 48, paddingHorizontal: 24 }}>
       <AppLoader
         compact={compact}
         title={message}
@@ -20,34 +20,39 @@ export function ActivityLoading({
 }
 
 export function ActivityError({ message, onRetry }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
+
   return (
     <View style={styles.center}>
       <View style={styles.iconCircle}>
         <MaterialCommunityIcons
           name="cloud-off-outline"
           size={36}
-          color={Colors.danger}
+          color={colors.danger}
         />
       </View>
       <Text style={styles.errorTitle}>Could not load history</Text>
       <Text style={styles.errorMsg}>{message}</Text>
       {onRetry ? (
-        <Pressable
-          onPress={onRetry}
-          style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.88 }]}
-        >
-          <Text style={styles.retryText}>Try again</Text>
-        </Pressable>
+        <TouchableOpacity activeOpacity={0.85} onPress={onRetry}>
+          <View style={styles.retryBtn}>
+            <Text style={styles.retryText}>Try again</Text>
+          </View>
+        </TouchableOpacity>
       ) : null}
     </View>
   );
 }
 
 export function ActivityEmpty({ title, subtitle, icon = "message-text-outline" }) {
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
+
   return (
     <View style={styles.center}>
-      <View style={[styles.iconCircle, { borderColor: Colors.cardBorder }]}>
-        <MaterialCommunityIcons name={icon} size={40} color={Colors.accent} />
+      <View style={[styles.iconCircle, { borderColor: colors.cardBorder }]}>
+        <MaterialCommunityIcons name={icon} size={40} color={colors.accent} />
       </View>
       <Text style={styles.errorTitle}>{title}</Text>
       <Text style={styles.errorMsg}>{subtitle}</Text>
@@ -55,46 +60,46 @@ export function ActivityEmpty({ title, subtitle, icon = "message-text-outline" }
   );
 }
 
-const styles = StyleSheet.create({
-  center: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-  },
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "rgba(79, 209, 197, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(79, 209, 197, 0.25)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 20,
-  },
-  centerCompact: { paddingVertical: 16 },
-  errorTitle: {
-    color: Colors.white,
-    fontSize: 18,
-    fontWeight: "800",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  errorMsg: {
-    color: Colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: "center",
-  },
-  retryBtn: {
-    marginTop: 20,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: Colors.primary,
-    borderWidth: 1,
-    borderColor: Colors.primaryDark,
-  },
-  retryText: { color: Colors.white, fontWeight: "800", fontSize: 14 },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    center: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 48,
+      paddingHorizontal: 24,
+    },
+    iconCircle: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 20,
+    },
+    errorTitle: {
+      color: colors.textPrimary,
+      fontSize: 18,
+      fontWeight: "800",
+      textAlign: "center",
+      marginBottom: 8,
+    },
+    errorMsg: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      lineHeight: 22,
+      textAlign: "center",
+    },
+    retryBtn: {
+      marginTop: 20,
+      paddingHorizontal: 24,
+      paddingVertical: 12,
+      borderRadius: 14,
+      backgroundColor: colors.primary,
+      borderWidth: 1,
+      borderColor: colors.primaryDark,
+    },
+    retryText: { color: colors.buttonText, fontWeight: "800", fontSize: 14 },
+  });

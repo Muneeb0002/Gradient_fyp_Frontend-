@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { validateStudentSignupPassword } from "../../lib/formValidation";
+import { useThemedStyles } from "../../src/store/useThemeStore";
 import InputField from "../auth/InputField";
 import PrimaryButton from "../auth/PrimaryButton";
-import Colors from "../../constants/Colors";
-import { validateStudentSignupPassword } from "../../lib/formValidation";
 
 export default function StudentPasswordModal({
   visible,
@@ -11,6 +11,7 @@ export default function StudentPasswordModal({
   onClose,
   onSave,
 }) {
+  const styles = useThemedStyles(makeStyles);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
@@ -62,27 +63,28 @@ export default function StudentPasswordModal({
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: "center", padding: 24 },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.55)",
-  },
-  card: {
-    borderRadius: 22,
-    padding: 20,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  title: { color: Colors.white, fontSize: 18, fontWeight: "800" },
-  message: {
-    color: Colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  cancel: { alignItems: "center", marginTop: 12 },
-  cancelText: { color: Colors.textMuted, fontWeight: "600" },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    root: { flex: 1, justifyContent: "center", padding: 24 },
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: colors.backdrop,
+    },
+    card: {
+      borderRadius: 22,
+      padding: 20,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    title: { color: colors.textPrimary, fontSize: 18, fontWeight: "800" },
+    message: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      lineHeight: 20,
+      marginTop: 8,
+      marginBottom: 16,
+    },
+    cancel: { alignItems: "center", marginTop: 12 },
+    cancelText: { color: colors.textMuted, fontWeight: "600" },
+  });

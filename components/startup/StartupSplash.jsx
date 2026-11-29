@@ -11,12 +11,15 @@ import {
   Text,
   View,
 } from "react-native";
-import Colors from "../../constants/Colors";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 const HOLD_MS = 900;
 const FADE_OUT_MS = 520;
 
 export default function StartupSplash({ onFinish }) {
+  const mode = useThemeStore((s) => s.mode);
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const overlayOpacity = useRef(new Animated.Value(1)).current;
   const logoScale = useRef(new Animated.Value(0.82)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
@@ -153,13 +156,13 @@ export default function StartupSplash({ onFinish }) {
 
   return (
     <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
-      <StatusBar style="light" />
+      <StatusBar style={mode === "light" ? "dark" : "light"} />
 
       <LinearGradient
         colors={[
-          Colors.backgroundStart,
-          Colors.backgroundMiddle,
-          Colors.backgroundEnd,
+          colors.backgroundStart,
+          colors.backgroundMiddle,
+          colors.backgroundEnd,
         ]}
         style={StyleSheet.absoluteFill}
       />
@@ -218,10 +221,7 @@ export default function StartupSplash({ onFinish }) {
             ]}
           >
             <LinearGradient
-              colors={[
-                "rgba(79, 209, 197, 0.22)",
-                "rgba(63, 183, 168, 0.08)",
-              ]}
+              colors={[colors.accentSoft, colors.accentGradientEnd]}
               style={styles.logoFrameGradient}
             >
               <Image
@@ -261,122 +261,123 @@ export default function StartupSplash({ onFinish }) {
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 100,
-    elevation: 100,
-    backgroundColor: Colors.backgroundStart,
-  },
-  blobTop: {
-    position: "absolute",
-    top: -80,
-    right: -50,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: Colors.primary,
-    opacity: 0.09,
-  },
-  blobBottom: {
-    position: "absolute",
-    bottom: 80,
-    left: -60,
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    backgroundColor: Colors.accent,
-    opacity: 0.07,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 40,
-  },
-  logoStage: {
-    width: 168,
-    height: 168,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 28,
-  },
-  ringOuter: {
-    position: "absolute",
-    width: 168,
-    height: 168,
-    borderRadius: 84,
-    borderWidth: 1,
-    borderColor: "rgba(79, 209, 197, 0.35)",
-    backgroundColor: "rgba(79, 209, 197, 0.06)",
-  },
-  logoFrame: {
-    width: 132,
-    height: 132,
-    borderRadius: 66,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "rgba(79, 209, 197, 0.4)",
-    ...Platform.select({
-      ios: {
-        shadowColor: Colors.accent,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.25,
-        shadowRadius: 20,
-      },
-      android: { elevation: 12 },
-    }),
-  },
-  logoFrameGradient: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logo: {
-    width: 88,
-    height: 88,
-  },
-  title: {
-    fontSize: 30,
-    fontWeight: "800",
-    letterSpacing: 5,
-    color: Colors.white,
-    textAlign: "center",
-  },
-  accentLine: {
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: Colors.accent,
-    marginTop: 12,
-  },
-  subtitle: {
-    marginTop: 20,
-    fontSize: 16,
-    fontWeight: "600",
-    color: Colors.textSecondary,
-    textAlign: "center",
-  },
-  tagline: {
-    marginTop: 8,
-    fontSize: 13,
-    fontWeight: "500",
-    color: Colors.textMuted,
-    textAlign: "center",
-    letterSpacing: 0.3,
-  },
-  footer: {
-    paddingHorizontal: 48,
-    paddingBottom: Platform.OS === "ios" ? 52 : 36,
-  },
-  progressTrack: {
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: "rgba(148, 163, 184, 0.2)",
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 2,
-    backgroundColor: Colors.accent,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    overlay: {
+      ...StyleSheet.absoluteFillObject,
+      zIndex: 100,
+      elevation: 100,
+      backgroundColor: colors.backgroundStart,
+    },
+    blobTop: {
+      position: "absolute",
+      top: -80,
+      right: -50,
+      width: 220,
+      height: 220,
+      borderRadius: 110,
+      backgroundColor: colors.primary,
+      opacity: 0.09,
+    },
+    blobBottom: {
+      position: "absolute",
+      bottom: 80,
+      left: -60,
+      width: 180,
+      height: 180,
+      borderRadius: 90,
+      backgroundColor: colors.accent,
+      opacity: 0.07,
+    },
+    center: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 40,
+    },
+    logoStage: {
+      width: 168,
+      height: 168,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 28,
+    },
+    ringOuter: {
+      position: "absolute",
+      width: 168,
+      height: 168,
+      borderRadius: 84,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      backgroundColor: colors.accentSoft,
+    },
+    logoFrame: {
+      width: 132,
+      height: 132,
+      borderRadius: 66,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.accent,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.22,
+          shadowRadius: 20,
+        },
+        android: { elevation: 12 },
+      }),
+    },
+    logoFrameGradient: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    logo: {
+      width: 88,
+      height: 88,
+    },
+    title: {
+      fontSize: 30,
+      fontWeight: "800",
+      letterSpacing: 5,
+      color: colors.textPrimary,
+      textAlign: "center",
+    },
+    accentLine: {
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: colors.accent,
+      marginTop: 12,
+    },
+    subtitle: {
+      marginTop: 20,
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.textSecondary,
+      textAlign: "center",
+    },
+    tagline: {
+      marginTop: 8,
+      fontSize: 13,
+      fontWeight: "500",
+      color: colors.textMuted,
+      textAlign: "center",
+      letterSpacing: 0.3,
+    },
+    footer: {
+      paddingHorizontal: 48,
+      paddingBottom: Platform.OS === "ios" ? 52 : 36,
+    },
+    progressTrack: {
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: "rgba(148, 163, 184, 0.2)",
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: "100%",
+      borderRadius: 2,
+      backgroundColor: colors.accent,
+    },
+  });

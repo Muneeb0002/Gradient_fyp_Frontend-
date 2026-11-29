@@ -12,6 +12,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,20 +21,19 @@ import AppDecor from "../../components/shared/AppDecor";
 import AppLoader from "../../components/shared/AppLoader";
 import ScreenHeader from "../../components/shared/ScreenHeader";
 import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
-import Colors from "../../constants/Colors";
 import { openSubjectResult } from "../../lib/subjectNavigation";
 import { useGeographyAnalyzeImage } from "../../src/hooks/useGeographyAnalyzeImage.js";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 const MAX_IMAGES = 1;
 
 export default function GeographyImageScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [images, setImages] = useState([]);
   const [dialog, setDialog] = useState(null);
   const [showGuidelines, setShowGuidelines] = useState(true);
-
-
-
 
   const pickImage = async () => {
     if (images.length >= MAX_IMAGES) {
@@ -61,58 +61,55 @@ export default function GeographyImageScreen() {
   const { mutate, isPending } = useGeographyAnalyzeImage();
 
   const handleGenerate = () => {
-  if (images.length === 0) {
-    setDialog({ title: "Image required", message: "Please upload an image." });
-    return;
-  }
+    if (images.length === 0) {
+      setDialog({ title: "Image required", message: "Please upload an image." });
+      return;
+    }
 
-  const formData = new FormData();
-  const uri = images[0];
-  const filename = uri.split("/").pop();
-  const match = /\.(\w+)$/.exec(filename);
-  const type = match ? `image/${match[1]}` : "image/jpeg";
+    const formData = new FormData();
+    const uri = images[0];
+    const filename = uri.split("/").pop();
+    const match = /\.(\w+)$/.exec(filename);
+    const type = match ? `image/${match[1]}` : "image/jpeg";
 
-  // Postman screenshot image_2f0633.png ke mutabiq sirf 'images' key bhejni hai
-  formData.append("images", {
-    uri: Platform.OS === "android" ? uri : uri.replace("file://", ""),
-    name: filename || `upload.jpg`,
-    type,
-  });
+    formData.append("images", {
+      uri: Platform.OS === "android" ? uri : uri.replace("file://", ""),
+      name: filename || "upload.jpg",
+      type,
+    });
 
-  mutate(formData, {
-    onSuccess: (res) => {
-      // Backend response structure: res.data.answer
-      const responseData = res?.data;
-      const finalAnswer = responseData?.answer;
+    mutate(formData, {
+      onSuccess: (res) => {
+        const responseData = res?.data;
+        const finalAnswer = responseData?.answer;
 
-      if (finalAnswer) {
-        openSubjectResult(router, {
-          pathname: "/geography/solution",
-          params: {
-            answer: finalAnswer,
-            marks: String(responseData?.marks || "4"),
-            image: images[0],
-            mode: "image",
-            queryType: "analysis",
-            question: "Image Analysis",
-            features: JSON.stringify(responseData?.features || []),
-            inputPath: "/geography/image",
-          },
-        });
-      } else {
-        // Agar backend "relevant nahi hai" wala message de (jaisa screenshot mein hai)
-        setDialog({ title: "Note", message: "Image is not geography-related." });
-      }
-    },
-    onError: (err) => {
-      setDialog({ title: "Error", message: err.message || "Network Error" });
-    },
-  });
-};
+        if (finalAnswer) {
+          openSubjectResult(router, {
+            pathname: "/geography/solution",
+            params: {
+              answer: finalAnswer,
+              marks: String(responseData?.marks || "4"),
+              image: images[0],
+              mode: "image",
+              queryType: "analysis",
+              question: "Image Analysis",
+              features: JSON.stringify(responseData?.features || []),
+              inputPath: "/geography/image",
+            },
+          });
+        } else {
+          setDialog({ title: "Note", message: "Image is not geography-related." });
+        }
+      },
+      onError: (err) => {
+        setDialog({ title: "Error", message: err.message || "Network Error" });
+      },
+    });
+  };
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -150,7 +147,7 @@ export default function GeographyImageScreen() {
                   <MaterialCommunityIcons
                     name="information-outline"
                     size={20}
-                    color={Colors.accent}
+                    color={colors.accent}
                     style={{ marginRight: 8 }}
                   />
                   <Text style={styles.guidelinesTitle}>Image Submission Guidelines</Text>
@@ -158,7 +155,7 @@ export default function GeographyImageScreen() {
                 <MaterialCommunityIcons
                   name={showGuidelines ? "chevron-up" : "chevron-down"}
                   size={20}
-                  color={Colors.textMuted}
+                  color={colors.textMuted}
                 />
               </Pressable>
 
@@ -167,33 +164,33 @@ export default function GeographyImageScreen() {
                   <Text style={styles.guidelinesIntro}>
                     To successfully analyze your image question, please follow these guidelines:
                   </Text>
-                  
+
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Supported Images: </Text>
+                      <Text style={styles.boldLabel}>Supported Images: </Text>
                       Geography past-paper figures, maps, climate charts, or crop/industry diagrams.
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Clarity: </Text>
+                      <Text style={styles.boldLabel}>Clarity: </Text>
                       Ensure text, labels, and features are clearly visible in the photo.
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="close-circle" size={16} color={Colors.danger} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="close-circle" size={16} color={colors.danger} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Rejected Images: </Text>
+                      <Text style={styles.boldLabel}>Rejected Images: </Text>
                       Selfies, memes, unrelated text files, or non-geography homework.
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="alert-circle-outline" size={16} color={Colors.accent} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.accent} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineNote}>
                       <Text style={{ fontWeight: "700" }}>Validation Gate: </Text>
                       Irrelevant images will fail the relevance check with an examiner message.
@@ -204,9 +201,7 @@ export default function GeographyImageScreen() {
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.uploadLabel}>
-                Source image (max 1)
-              </Text>
+              <Text style={styles.uploadLabel}>Source image (max 1)</Text>
 
               <View style={styles.grid}>
                 {images.map((uri, idx) => (
@@ -220,29 +215,27 @@ export default function GeographyImageScreen() {
                       <MaterialCommunityIcons
                         name="close-circle"
                         size={22}
-                        color={Colors.white}
+                        color={colors.white}
                       />
                     </Pressable>
                   </View>
                 ))}
 
                 {images.length < 1 && (
-                  <Pressable
+                  <TouchableOpacity
+                    activeOpacity={0.85}
                     onPress={pickImage}
-                    style={({ pressed }) => [
-                      styles.addTile,
-                      pressed && { opacity: 0.88 },
-                    ]}
+                    style={styles.addTileWrap}
                   >
-                    <MaterialCommunityIcons
-                      name="image-plus"
-                      size={28}
-                      color={Colors.accent}
-                    />
-                    <Text style={styles.addTileText}>
-                      Add Image
-                    </Text>
-                  </Pressable>
+                    <View style={styles.addTile}>
+                      <MaterialCommunityIcons
+                        name="image-plus"
+                        size={28}
+                        color={colors.accent}
+                      />
+                      <Text style={styles.addTileText}>Add Image</Text>
+                    </View>
+                  </TouchableOpacity>
                 )}
               </View>
 
@@ -271,174 +264,150 @@ export default function GeographyImageScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  flex: { flex: 1 },
-  scrollContent: {
-    paddingHorizontal: 22,
-    paddingBottom: 48,
-    paddingTop: 8,
-    flexGrow: 1,
-  },
-  card: {
-    marginTop: 8,
-    borderRadius: 24,
-    padding: 18,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.22,
-        shadowRadius: 14,
-      },
-      android: { elevation: 8 },
-    }),
-  },
-  uploadLabel: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "700",
-    marginTop: 6,
-    marginBottom: 10,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginHorizontal: -4,
-  },
-  thumbWrap: {
-    width: "31%",
-    marginHorizontal: "1%",
-    marginBottom: 8,
-    aspectRatio: 1,
-    borderRadius: 14,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  thumb: { width: "100%", height: "100%" },
-  removeFab: {
-    position: "absolute",
-    top: 4,
-    right: 4,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    borderRadius: 12,
-  },
-  addTile: {
-    width: "31%",
-    marginHorizontal: "1%",
-    marginBottom: 8,
-    aspectRatio: 1,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: Colors.cardBorder,
-    borderStyle: "dashed",
-    backgroundColor: Colors.surfaceAlt,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 6,
-  },
-  addTileText: {
-    color: Colors.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    marginTop: 4,
-    textAlign: "center",
-  },
-  uploadHint: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 8,
-  },
-  marksLabel: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: "700",
-    marginBottom: 10,
-  },
-  marksRow: { flexDirection: "row", marginBottom: 8 },
-  markChip: {
-    flex: 1,
-    marginHorizontal: 5,
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: "center",
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  markChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primaryDark,
-  },
-  markChipText: {
-    color: Colors.textSecondary,
-    fontWeight: "800",
-    fontSize: 14,
-  },
-  markChipTextActive: {
-    color: Colors.white,
-  },
-  guidelinesCard: {
-    marginTop: 10,
-    marginBottom: 6,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    overflow: "hidden",
-  },
-  guidelinesHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 14,
-  },
-  guidelinesHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  guidelinesTitle: {
-    color: Colors.white,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  guidelinesContent: {
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.05)",
-  },
-  guidelinesIntro: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-    marginBottom: 10,
-    marginTop: 10,
-  },
-  guidelineRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 8,
-  },
-  guidelineIcon: {
-    marginRight: 8,
-    marginTop: 2,
-  },
-  guidelineText: {
-    flex: 1,
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  guidelineNote: {
-    flex: 1,
-    color: Colors.accent,
-    fontSize: 11,
-    lineHeight: 15,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    safe: { flex: 1 },
+    flex: { flex: 1 },
+    scrollContent: {
+      paddingHorizontal: 22,
+      paddingBottom: 48,
+      paddingTop: 8,
+      flexGrow: 1,
+    },
+    card: {
+      marginTop: 8,
+      borderRadius: 24,
+      padding: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.14,
+          shadowRadius: 14,
+        },
+        android: { elevation: 4 },
+      }),
+    },
+    uploadLabel: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: "700",
+      marginTop: 6,
+      marginBottom: 10,
+    },
+    grid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      marginHorizontal: -4,
+    },
+    thumbWrap: {
+      width: "31%",
+      marginHorizontal: "1%",
+      marginBottom: 8,
+      aspectRatio: 1,
+      borderRadius: 14,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    thumb: { width: "100%", height: "100%" },
+    removeFab: {
+      position: "absolute",
+      top: 4,
+      right: 4,
+      backgroundColor: "rgba(0,0,0,0.45)",
+      borderRadius: 12,
+    },
+    addTileWrap: {
+      width: "31%",
+      marginHorizontal: "1%",
+      marginBottom: 8,
+      aspectRatio: 1,
+    },
+    addTile: {
+      flex: 1,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.cardBorder,
+      borderStyle: "dashed",
+      backgroundColor: colors.surfaceAlt,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 6,
+    },
+    addTileText: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: "700",
+      marginTop: 4,
+      textAlign: "center",
+    },
+    uploadHint: {
+      color: colors.textMuted,
+      fontSize: 12,
+      lineHeight: 18,
+      marginBottom: 8,
+    },
+    guidelinesCard: {
+      marginTop: 10,
+      marginBottom: 6,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      overflow: "hidden",
+    },
+    guidelinesHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: 14,
+    },
+    guidelinesHeaderLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    guidelinesTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    guidelinesContent: {
+      paddingHorizontal: 14,
+      paddingBottom: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.rowDivider,
+    },
+    guidelinesIntro: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+      marginBottom: 10,
+      marginTop: 10,
+    },
+    guidelineRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      marginBottom: 8,
+    },
+    guidelineIcon: {
+      marginRight: 8,
+      marginTop: 2,
+    },
+    guidelineText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    guidelineNote: {
+      flex: 1,
+      color: colors.accent,
+      fontSize: 11,
+      lineHeight: 15,
+    },
+    boldLabel: { fontWeight: "700", color: colors.textPrimary },
+  });

@@ -3,10 +3,10 @@ import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 
@@ -15,13 +15,13 @@ import ListScreenToolbar from "../../../components/admin/ListScreenToolbar";
 import PortalPageHeader from "../../../components/admin/PortalPageHeader";
 import ThemedConfirmModal from "../../../components/shared/ThemedConfirmModal";
 
-import Colors from "../../../constants/Colors";
 import Typography from "../../../constants/Typography";
 import usePortalAlert from "../../../src/hooks/usePortalAlert";
 
 import { useDeleteAdmin, useFetchAdmins } from "../../../src/hooks/useFetchAdminUsers";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
-function AdminRow({ item, onDelete }) {
+function AdminRow({ item, onDelete, colors, styles }) {
   return (
     <View style={styles.row}>
       <View style={styles.avatar}>
@@ -41,25 +41,25 @@ function AdminRow({ item, onDelete }) {
         </Text>
       </View>
 
-      <Pressable
+      <TouchableOpacity
+        activeOpacity={0.7}
         onPress={() => onDelete(item)}
-        style={({ pressed }) => [
-          styles.deleteBtn,
-          pressed && { opacity: 0.7 },
-        ]}
+        style={styles.deleteBtn}
       >
         <MaterialCommunityIcons
           name="trash-can-outline"
           size={22}
-          color={Colors.danger}
+          color={colors.danger}
         />
-      </Pressable>
+      </TouchableOpacity>
     </View>
   );
 }
 
 export default function SuperAdminAdminsScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [query, setQuery] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
   const { showAlert, AlertModal } = usePortalAlert();
@@ -67,7 +67,7 @@ export default function SuperAdminAdminsScreen() {
   const { data, isLoading, isError, refetch } = useFetchAdmins();
   const { mutate: deleteAdmin, isPending: isDeleting } = useDeleteAdmin();
 
-  const admins = data?.data || [];
+  const admins = useMemo(() => data?.data || [], [data?.data]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -106,12 +106,13 @@ export default function SuperAdminAdminsScreen() {
         accent="#FBBF24"
         onBack={() => router.back()}
         rightAction={
-          <Pressable
+          <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => router.push("/super-admin/admins/create")}
             style={styles.addBtn}
           >
-            <MaterialCommunityIcons name="plus" size={22} color="white" />
-          </Pressable>
+            <MaterialCommunityIcons name="plus" size={22} color={colors.buttonText} />
+          </TouchableOpacity>
         }
       />
 
@@ -124,13 +125,13 @@ export default function SuperAdminAdminsScreen() {
       />
 
       {isLoading && (
-        <Text style={{ color: "white", textAlign: "center", marginTop: 20 }}>
+        <Text style={{ color: colors.textMuted, textAlign: "center", marginTop: 20 }}>
           Loading admins...
         </Text>
       )}
 
       {isError && (
-        <Text style={{ color: "red", textAlign: "center", marginTop: 20 }}>
+        <Text style={{ color: colors.danger, textAlign: "center", marginTop: 20 }}>
           Failed to load admins
         </Text>
       )}
@@ -139,10 +140,10 @@ export default function SuperAdminAdminsScreen() {
         data={filtered}
         keyExtractor={(item) => item._id}
         renderItem={({ item }) => (
-          <AdminRow item={item} onDelete={setPendingDelete} />
+          <AdminRow item={item} onDelete={setPendingDelete} colors={colors} styles={styles} />
         )}
         refreshControl={
-          <RefreshControl refreshing={isLoading} onRefresh={onRefresh} />
+          <RefreshControl refreshing={isLoading} onRefresh={onRefresh} tintColor={colors.accent} />
         }
       />
 
@@ -166,48 +167,49 @@ export default function SuperAdminAdminsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  shell: { flex: 1, paddingBottom: 0 },
-  addBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.primary,
-    borderWidth: 1,
-    borderColor: Colors.primaryDark,
-  },
-  list: { paddingBottom: 110 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    borderRadius: 18,
-    marginBottom: 10,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceAlt,
-  },
-  initials: { color: Colors.accent, fontWeight: "800", fontSize: 16 },
-  info: { flex: 1, marginLeft: 12, marginRight: 8 },
-  name: { color: Colors.white, fontWeight: "700", fontSize: 15 },
-  email: { color: Colors.textSecondary, fontSize: 12, marginTop: 2 },
-  date: { color: Colors.textMuted, fontSize: 11, marginTop: 4 },
-  deleteBtn: { padding: 8 },
-  empty: { alignItems: "center", paddingTop: 48, paddingHorizontal: 24 },
-  emptyText: {
-    color: Colors.textMuted,
-    textAlign: "center",
-    marginTop: 12,
-    ...Typography.bodySmall,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    shell: { flex: 1, paddingBottom: 0 },
+    addBtn: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.primary,
+      borderWidth: 1,
+      borderColor: colors.primaryDark,
+    },
+    list: { paddingBottom: 110 },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 16,
+      borderRadius: 18,
+      marginBottom: 10,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    avatar: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceAlt,
+    },
+    initials: { color: colors.accent, fontWeight: "800", fontSize: 16 },
+    info: { flex: 1, marginLeft: 12, marginRight: 8 },
+    name: { color: colors.textPrimary, fontWeight: "700", fontSize: 15 },
+    email: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+    date: { color: colors.textMuted, fontSize: 11, marginTop: 4 },
+    deleteBtn: { padding: 8 },
+    empty: { alignItems: "center", paddingTop: 48, paddingHorizontal: 24 },
+    emptyText: {
+      color: colors.textMuted,
+      textAlign: "center",
+      marginTop: 12,
+      ...Typography.bodySmall,
+    },
+  });

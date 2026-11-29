@@ -1,18 +1,19 @@
-import { useEffect, useState } from "react";
-import { View, Text } from "react-native";
-import OnboardingCarousel from "../components/onboarding/OnboardingCarousel";
 import { useLocalSearchParams } from "expo-router";
-import Colors from "../constants/Colors";
+import { useEffect, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import OnboardingCarousel from "../components/onboarding/OnboardingCarousel";
+import { useThemedStyles } from "../src/store/useThemeStore";
 
 export default function OnboardingScreen() {
   const params = useLocalSearchParams();
   const authMessage = params?.authMessage;
-  const [showBanner, setShowBanner] = useState(Boolean(authMessage));
+  const [dismissedMsg, setDismissedMsg] = useState(null);
+  const showBanner = Boolean(authMessage) && dismissedMsg !== authMessage;
+  const styles = useThemedStyles(makeStyles);
 
   useEffect(() => {
-    setShowBanner(Boolean(authMessage));
     if (!authMessage) return;
-    const timer = setTimeout(() => setShowBanner(false), 2600);
+    const timer = setTimeout(() => setDismissedMsg(authMessage), 2600);
     return () => clearTimeout(timer);
   }, [authMessage]);
 
@@ -20,24 +21,29 @@ export default function OnboardingScreen() {
     <View style={{ flex: 1 }}>
       <OnboardingCarousel />
       {showBanner ? (
-        <View
-          style={{
-            position: "absolute",
-            top: 18,
-            left: 18,
-            right: 18,
-            padding: 14,
-            borderRadius: 20,
-            backgroundColor: "rgba(79, 209, 197, 0.12)",
-            borderWidth: 1,
-            borderColor: "rgba(79, 209, 197, 0.35)",
-          }}
-        >
-          <Text style={{ color: Colors.accent, fontWeight: "800" }}>
-            {authMessage}
-          </Text>
+        <View style={styles.banner}>
+          <Text style={styles.bannerText}>{authMessage}</Text>
         </View>
       ) : null}
     </View>
   );
 }
+
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    banner: {
+      position: "absolute",
+      top: 18,
+      left: 18,
+      right: 18,
+      padding: 14,
+      borderRadius: 20,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    bannerText: {
+      color: colors.accent,
+      fontWeight: "800",
+    },
+  });

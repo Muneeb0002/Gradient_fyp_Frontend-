@@ -1,18 +1,29 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Pressable, Text, View, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AppDecor from "../../components/shared/AppDecor";
 import InputField from "../../components/auth/InputField";
 import PrimaryButton from "../../components/auth/PrimaryButton";
-import Colors from "../../constants/Colors";
+import AppDecor from "../../components/shared/AppDecor";
 import { useResetPassword } from "../../src/hooks/useResetPassword";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function VerifyOtpScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
 
   const [formData, setFormData] = useState({
     email: params.email || "",
@@ -64,13 +75,13 @@ export default function VerifyOtpScreen() {
       onError: (err) => {
         const errorMsg = err.response?.data?.message || "Password reset failed.";
         setServerError(errorMsg);
-      }
+      },
     });
   };
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -80,31 +91,20 @@ export default function VerifyOtpScreen() {
           style={{ flex: 1 }}
         >
           <ScrollView
-            contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 20 }}
+            contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-
-            <Pressable onPress={() => router.back()} style={{ marginBottom: 16 }}>
-              <Ionicons name="arrow-back" size={24} color={Colors.white} />
+            <Pressable onPress={() => router.back()} style={styles.backBtn}>
+              <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
             </Pressable>
 
-            <Text style={{ color: Colors.accent, fontSize: 24, fontWeight: "700", marginBottom: 8 }}>
-              Reset Password
-            </Text>
+            <Text style={styles.title}>Reset Password</Text>
 
-            <Text style={{ color: Colors.textSecondary, fontSize: 16, marginBottom: 24 }}>
+            <Text style={styles.subtitle}>
               Enter your registered email, received OTP and set a new password.
             </Text>
 
-            <View
-              style={{
-                backgroundColor: Colors.surface,
-                borderWidth: 1,
-                borderColor: Colors.cardBorder,
-                padding: 20,
-                borderRadius: 24,
-              }}
-            >
+            <View style={styles.card}>
               <InputField
                 label="Email Address"
                 placeholder="youremail@example.com"
@@ -143,9 +143,7 @@ export default function VerifyOtpScreen() {
               />
 
               {serverError ? (
-                <Text style={{ color: Colors.danger, fontWeight: "700", marginTop: 8, marginBottom: 8 }}>
-                  {serverError}
-                </Text>
+                <Text style={styles.serverError}>{serverError}</Text>
               ) : null}
 
               <View style={{ marginTop: 24 }}>
@@ -157,13 +155,33 @@ export default function VerifyOtpScreen() {
               </View>
 
               {isPending && (
-                <ActivityIndicator color={Colors.accent} size="small" style={{ marginTop: 16 }} />
+                <ActivityIndicator color={colors.accent} size="small" style={{ marginTop: 16 }} />
               )}
             </View>
-
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </LinearGradient>
   );
 }
+
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scrollContent: { paddingHorizontal: 24, paddingVertical: 20 },
+    backBtn: { marginBottom: 16 },
+    title: { color: colors.accent, fontSize: 24, fontWeight: "700", marginBottom: 8 },
+    subtitle: { color: colors.textSecondary, fontSize: 16, marginBottom: 24 },
+    card: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      padding: 20,
+      borderRadius: 24,
+    },
+    serverError: {
+      color: colors.danger,
+      fontWeight: "700",
+      marginTop: 8,
+      marginBottom: 8,
+    },
+  });

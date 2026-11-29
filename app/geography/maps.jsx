@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,14 +21,16 @@ import AppDecor from "../../components/shared/AppDecor";
 import AppLoader from "../../components/shared/AppLoader";
 import ScreenHeader from "../../components/shared/ScreenHeader";
 import SectionCard from "../../components/shared/SectionCard";
-import Colors from "../../constants/Colors";
 import Typography from "../../constants/Typography";
 import { parseGeoSyllabusSections } from "../../lib/parseGeoExplanation";
 import { geographyTheoryDataApi } from "../../src/geographyApi/geographyTheoryDataApi";
 import useMapQuery from "../../src/hooks/useGeographyMapQuery.js";
+import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function GeographyMapsScreen() {
   const router = useRouter();
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
   const [searchQuery, setSearchQuery] = useState("");
   const [showResult, setShowResult] = useState(false);
   const [showGuidelines, setShowGuidelines] = useState(true);
@@ -71,18 +74,13 @@ export default function GeographyMapsScreen() {
 
   const formatCoord = (coord) => ({ latitude: coord[0], longitude: coord[1] });
 
-  // ✅ Fix: 2 points se valid rectangle polygon banao
-  // Backend sirf bounding box deta hai (top-left, bottom-right)
-  // Hum usse 4 corners + closing point mein convert karte hain
-  const expandToPolygon = (rawCoords) => {
+  const expandToPolygon = useCallback((rawCoords) => {
     if (!rawCoords || rawCoords.length === 0) return [];
 
-    // Already enough points hain to use directly
     if (rawCoords.length >= 3) {
       return rawCoords.map(formatCoord);
     }
 
-    // Sirf 1 point — small square banao
     if (rawCoords.length === 1) {
       const [lat, lng] = rawCoords[0];
       const delta = 0.1;
@@ -94,8 +92,6 @@ export default function GeographyMapsScreen() {
       ];
     }
 
-    // ✅ Exactly 2 points — bounding box se rectangle banao
-    // point1 = [lat1, lng1], point2 = [lat2, lng2]
     const lats = rawCoords.map((c) => c[0]);
     const lngs = rawCoords.map((c) => c[1]);
     const minLat = Math.min(...lats);
@@ -104,14 +100,13 @@ export default function GeographyMapsScreen() {
     const maxLng = Math.max(...lngs);
 
     return [
-      { latitude: minLat, longitude: minLng }, // bottom-left
-      { latitude: maxLat, longitude: minLng }, // top-left
-      { latitude: maxLat, longitude: maxLng }, // top-right
-      { latitude: minLat, longitude: maxLng }, // bottom-right
+      { latitude: minLat, longitude: minLng },
+      { latitude: maxLat, longitude: minLng },
+      { latitude: maxLat, longitude: maxLng },
+      { latitude: minLat, longitude: maxLng },
     ];
-  };
+  }, []);
 
-  // ✅ Center coordinate nikalo (modal/map focus ke liye)
   const getCenterCoord = (rawCoords) => {
     if (!rawCoords || rawCoords.length === 0) return null;
     const lats = rawCoords.map((c) => c[0]);
@@ -122,52 +117,51 @@ export default function GeographyMapsScreen() {
     };
   };
 
-  const formattedFeatures = [
-    ...(apiResponse?.points?.map((point) => ({
-      label: point.label,
-      color: point.color || Colors.accent,
-      coords: point.data.map((p) => formatCoord(p.coordinates ?? p)),
-      renderType: "marker",
-      facts: point.facts || "",
-      description: point.description || "",
-      rawCoordinates: point.data.map((p) => p.coordinates ?? p),
-      icon: point.icon,
-      popup_sections: point.popup_sections || [],
-    })) || []),
+  const formattedFeatures = useMemo(
+    () => [
+      ...(apiResponse?.points?.map((point) => ({
+        label: point.label,
+        color: point.color || colors.accent,
+        coords: point.data.map((p) => formatCoord(p.coordinates ?? p)),
+        renderType: "marker",
+        facts: point.facts || "",
+        description: point.description || "",
+        rawCoordinates: point.data.map((p) => p.coordinates ?? p),
+        icon: point.icon,
+        popup_sections: point.popup_sections || [],
+      })) || []),
 
-    ...(apiResponse?.paths?.map((path) => ({
-      label: path.label,
-      color: path.color || Colors.accent,
-      coords: path.data.map((coord) => formatCoord(coord)),
-      renderType: "polyline",
-      facts: path.facts || path.description || "",
-      description: path.description || "",
-      rawCoordinates: path.data,
-      popup_sections: path.popup_sections || [],
-    })) || []),
+      ...(apiResponse?.paths?.map((path) => ({
+        label: path.label,
+        color: path.color || colors.accent,
+        coords: path.data.map((coord) => formatCoord(coord)),
+        renderType: "polyline",
+        facts: path.facts || path.description || "",
+        description: path.description || "",
+        rawCoordinates: path.data,
+        popup_sections: path.popup_sections || [],
+      })) || []),
 
-    ...(apiResponse?.regions?.map((region) => {
-      // ✅ Har region ke data array se saare coordinates collect karo
-      const allRawCoords = region.data.flatMap((r) => r.coordinates || []);
-      // ✅ Description region.data[0].description se lo
-      const regionDescription = region.data[0]?.description || "";
-      // ✅ Expanded polygon coords
-      const polygonCoords = expandToPolygon(allRawCoords);
+      ...(apiResponse?.regions?.map((region) => {
+        const allRawCoords = region.data.flatMap((r) => r.coordinates || []);
+        const regionDescription = region.data[0]?.description || "";
+        const polygonCoords = expandToPolygon(allRawCoords);
 
-      return {
-        label: region.label,
-        color: region.color || Colors.accent,
-        coords: polygonCoords,
-        renderType: "polygon",
-        facts: region.facts || "",
-        // ✅ description alag field mein store karo
-        description: regionDescription,
-        rawCoordinates: allRawCoords,
-        centerCoord: getCenterCoord(allRawCoords),
-        popup_sections: region.popup_sections || [],
-      };
-    }) || []),
-  ];
+        return {
+          label: region.label,
+          color: region.color || colors.accent,
+          coords: polygonCoords,
+          renderType: "polygon",
+          facts: region.facts || "",
+          description: regionDescription,
+          rawCoordinates: allRawCoords,
+          centerCoord: getCenterCoord(allRawCoords),
+          popup_sections: region.popup_sections || [],
+        };
+      }) || []),
+    ],
+    [apiResponse, colors.accent, expandToPolygon]
+  );
 
   const hasPopupSections = (sections) =>
     Array.isArray(sections) &&
@@ -211,7 +205,7 @@ Structure exactly as four parts, written as a proper exam-style answer worth 4 m
         setIsFeatureLoading(false);
       }
     },
-    [apiResponse?.explanation],
+    [apiResponse?.explanation]
   );
 
   useEffect(() => {
@@ -232,9 +226,9 @@ Structure exactly as four parts, written as a proper exam-style answer worth 4 m
   return (
     <LinearGradient
       colors={[
-        Colors.backgroundStart,
-        Colors.backgroundMiddle,
-        Colors.backgroundEnd,
+        colors.backgroundStart,
+        colors.backgroundMiddle,
+        colors.backgroundEnd,
       ]}
       style={{ flex: 1 }}
     >
@@ -250,173 +244,176 @@ Structure exactly as four parts, written as a proper exam-style answer worth 4 m
             keyboardDismissMode="on-drag"
             contentContainerStyle={styles.scroll}
           >
-          <ScreenHeader
-            onBack={() => router.back()}
-            title="Geography - Maps"
-            subtitle="GIS-style map + AI analysis for O Level."
-            icon="map-search-outline"
-          />
+            <ScreenHeader
+              onBack={() => router.back()}
+              title="Geography - Maps"
+              subtitle="GIS-style map + AI analysis for O Level."
+              icon="map-search-outline"
+            />
 
-          <View style={styles.guidelinesCard}>
-            <Pressable
-              onPress={() => setShowGuidelines(!showGuidelines)}
-              style={styles.guidelinesHeader}
-            >
-              <View style={styles.guidelinesHeaderLeft}>
+            <View style={styles.guidelinesCard}>
+              <Pressable
+                onPress={() => setShowGuidelines(!showGuidelines)}
+                style={styles.guidelinesHeader}
+              >
+                <View style={styles.guidelinesHeaderLeft}>
+                  <MaterialCommunityIcons
+                    name="information-outline"
+                    size={20}
+                    color={colors.accent}
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text style={styles.guidelinesTitle}>Syllabus Map Guidance</Text>
+                </View>
                 <MaterialCommunityIcons
-                  name="information-outline"
+                  name={showGuidelines ? "chevron-up" : "chevron-down"}
                   size={20}
-                  color={Colors.accent}
-                  style={{ marginRight: 8 }}
+                  color={colors.textMuted}
                 />
-                <Text style={styles.guidelinesTitle}>Syllabus Map Guidance</Text>
-              </View>
-              <MaterialCommunityIcons
-                name={showGuidelines ? "chevron-up" : "chevron-down"}
-                size={20}
-                color={Colors.textMuted}
+              </Pressable>
+
+              {showGuidelines && (
+                <View style={styles.guidelinesContent}>
+                  <Text style={styles.guidelinesIntro}>
+                    To visualize features on the GIS map, enter topics following these rules:
+                  </Text>
+
+                  <View style={styles.guidelineRow}>
+                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
+                    <Text style={styles.guidelineText}>
+                      <Text style={styles.boldLabel}>Map Themes: </Text>
+                      Search categories like Rivers, Crops, Dams, Forests, Ports, Provinces, or Deserts.
+                    </Text>
+                  </View>
+
+                  <View style={styles.guidelineRow}>
+                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
+                    <Text style={styles.guidelineText}>
+                      <Text style={styles.boldLabel}>Specific Entities: </Text>
+                      Search names like Indus River, Tarbela Dam, Sindh, Thar Desert, or Karachi Port.
+                    </Text>
+                  </View>
+
+                  <View style={styles.guidelineRow}>
+                    <MaterialCommunityIcons name="gesture-tap" size={16} color={colors.accent} style={styles.guidelineIcon} />
+                    <Text style={styles.guidelineText}>
+                      <Text style={styles.boldLabel}>Interaction: </Text>
+                      Tap on the highlighted map features to view detailed 4-point curriculum notes.
+                    </Text>
+                  </View>
+
+                  <View style={styles.guidelineRow}>
+                    <MaterialCommunityIcons name="close-circle" size={16} color={colors.danger} style={styles.guidelineIcon} />
+                    <Text style={styles.guidelineText}>
+                      <Text style={styles.boldLabel}>Avoid: </Text>
+                      Non-geographical topics, history, general sciences, or other countries.
+                    </Text>
+                  </View>
+                </View>
+              )}
+            </View>
+
+            <SectionCard
+              label="Ask or upload"
+              icon="map-search-outline"
+              style={styles.mainCard}
+            >
+              <GeoInput
+                compact
+                onSubmit={handleSubmit}
+                onFocus={() => setShowGuidelines(false)}
               />
-            </Pressable>
+            </SectionCard>
 
-            {showGuidelines && (
-              <View style={styles.guidelinesContent}>
-                <Text style={styles.guidelinesIntro}>
-                  To visualize features on the GIS map, enter topics following these rules:
+            {isLoading && showResult && (
+              <AppLoader
+                title="Building your map"
+                subtitle={
+                  searchQuery.trim()
+                    ? `Analyzing “${searchQuery.trim()}” for O Level Geography…`
+                    : "Preparing GIS data…"
+                }
+              />
+            )}
+
+            {isError && showResult && (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>
+                  {error?.message || "Failed to fetch map. Please try again."}
                 </Text>
-                
-                <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
-                  <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>Map Themes: </Text>
-                    Search categories like Rivers, Crops, Dams, Forests, Ports, Provinces, or Deserts.
-                  </Text>
-                </View>
-
-                <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
-                  <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>Specific Entities: </Text>
-                    Search names like Indus River, Tarbela Dam, Sindh, Thar Desert, or Karachi Port.
-                  </Text>
-                </View>
-
-                <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="gesture-tap" size={16} color={Colors.accent} style={styles.guidelineIcon} />
-                  <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>Interaction: </Text>
-                    Tap on the highlighted map features to view detailed 4-point curriculum notes.
-                  </Text>
-                </View>
-
-                <View style={styles.guidelineRow}>
-                  <MaterialCommunityIcons name="close-circle" size={16} color={Colors.danger} style={styles.guidelineIcon} />
-                  <Text style={styles.guidelineText}>
-                    <Text style={{ fontWeight: "700", color: Colors.white }}>Avoid: </Text>
-                    Non-geographical topics, history, general sciences, or other countries.
-                  </Text>
-                </View>
               </View>
             )}
-          </View>
 
-          <SectionCard
-            label="Ask or upload"
-            icon="map-search-outline"
-            style={styles.mainCard}
-          >
-            <GeoInput
-              compact
-              onSubmit={handleSubmit}
-              onFocus={() => setShowGuidelines(false)}
-            />
-          </SectionCard>
+            {showResult && !isLoading && apiResponse && (
+              formattedFeatures.length > 0 ? (
+                <View style={styles.resultBlock}>
+                  <View style={styles.resultHeader}>
+                    <Text style={styles.resultHeading}>GIS Visualization</Text>
+                    {selectedFeature ? (
+                      <Pressable
+                        onPress={() => {
+                          setSelectedFeature(null);
+                          setFeatureSections([]);
+                        }}
+                      >
+                        <Text style={styles.clearBtn}>Clear Selection</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
 
-          {isLoading && showResult && (
-            <AppLoader
-              title="Building your map"
-              subtitle={
-                searchQuery.trim()
-                  ? `Analyzing “${searchQuery.trim()}” for O Level Geography…`
-                  : "Preparing GIS data…"
-              }
-            />
-          )}
-
-          {isError && showResult && (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>
-                {error?.message || "Failed to fetch map. Please try again."}
-              </Text>
-            </View>
-          )}
-
-          {showResult && !isLoading && apiResponse && (
-            formattedFeatures.length > 0 ? (
-              <View style={styles.resultBlock}>
-                <View style={styles.resultHeader}>
-                  <Text style={styles.resultHeading}>GIS Visualization</Text>
-                  {selectedFeature ? (
-                    <Pressable
-                      onPress={() => {
-                        setSelectedFeature(null);
-                        setFeatureSections([]);
-                      }}
-                    >
-                      <Text style={styles.clearBtn}>Clear Selection</Text>
-                    </Pressable>
+                  {apiResponse.searchMode === "category" && formattedFeatures.length > 1 ? (
+                    <Text style={styles.tapHint}>
+                      Tap any feature on the map for a 4-part breakdown (e.g. Sindh, Indus).
+                    </Text>
                   ) : null}
-                </View>
 
-                {apiResponse.searchMode === "category" && formattedFeatures.length > 1 ? (
-                  <Text style={styles.tapHint}>
-                    Tap any feature on the map for a 4-part breakdown (e.g. Sindh, Indus).
-                  </Text>
-                ) : null}
+                  {apiResponse.searchMode === "entity" && apiResponse.focusedEntity ? (
+                    <Text style={styles.tapHint}>
+                      Showing {apiResponse.focusedEntity}. Tap the map label to reopen details.
+                    </Text>
+                  ) : null}
 
-                {apiResponse.searchMode === "entity" && apiResponse.focusedEntity ? (
-                  <Text style={styles.tapHint}>
-                    Showing {apiResponse.focusedEntity}. Tap the map label to reopen details.
-                  </Text>
-                ) : null}
+                  <View style={styles.mapShell}>
+                    <GeoMapView
+                      rivers={formattedFeatures}
+                      onFeaturePress={handleFeaturePress}
+                      selectedFeatureId={selectedFeature?.label}
+                    />
+                  </View>
 
-                <View style={styles.mapShell}>
-                  <GeoMapView
-                    rivers={formattedFeatures}
-                    onFeaturePress={handleFeaturePress}
-                    selectedFeatureId={selectedFeature?.label}
+                  <GeoAnswerCard
+                    queryType="text"
+                    answer={apiResponse?.explanation}
                   />
                 </View>
-
-                <GeoAnswerCard
-                  queryType="text"
-                  answer={apiResponse?.explanation}
-                />
-              </View>
-            ) : (
-              <View style={styles.noDataCard}>
-                <View style={styles.noDataIconBg}>
-                  <MaterialCommunityIcons
-                    name="map-marker-off"
-                    size={40}
-                    color={Colors.accent}
-                  />
+              ) : (
+                <View style={styles.noDataCard}>
+                  <View style={styles.noDataIconBg}>
+                    <MaterialCommunityIcons
+                      name="map-marker-off"
+                      size={40}
+                      color={colors.accent}
+                    />
+                  </View>
+                  <Text style={styles.noDataTitle}>Not in Syllabus</Text>
+                  <Text style={styles.noDataText}>
+                    The query &quot;{searchQuery}&quot; is not recognized as a geographical
+                    feature in the O-Level syllabus. Please search for specific
+                    topics like Rivers, Dams, Crops, or Provinces.
+                  </Text>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => setShowResult(false)}
+                    style={{ width: "80%" }}
+                  >
+                    <View style={styles.retryBtn}>
+                      <Text style={styles.retryBtnText}>Try Another Topic</Text>
+                    </View>
+                  </TouchableOpacity>
                 </View>
-                <Text style={styles.noDataTitle}>Not in Syllabus</Text>
-                <Text style={styles.noDataText}>
-                  The query "{searchQuery}" is not recognized as a geographical
-                  feature in the O-Level syllabus. Please search for specific
-                  topics like Rivers, Dams, Crops, or Provinces.
-                </Text>
-                <Pressable
-                  style={styles.retryBtn}
-                  onPress={() => setShowResult(false)}
-                >
-                  <Text style={styles.retryBtnText}>Try Another Topic</Text>
-                </Pressable>
-              </View>
-            )
-          )}
-        </ScrollView>
+              )
+            )}
+          </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
 
@@ -431,142 +428,142 @@ Structure exactly as four parts, written as a proper exam-style answer worth 4 m
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: {
-    paddingHorizontal: 22,
-    paddingBottom: 130,
-    paddingTop: 8,
-  },
-  mainCard: {
-    marginTop: 8,
-    borderRadius: 24,
-    padding: 18,
-    backgroundColor: "rgba(255,255,255,0.05)",
-  },
-  resultBlock: { marginTop: 20 },
-  resultHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  resultHeading: {
-    color: Colors.accent,
-    ...Typography.sectionLabel,
-  },
-  clearBtn: { color: Colors.accent, ...Typography.buttonSmall },
-  tapHint: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 10,
-    fontWeight: "600",
-  },
-  mapShell: {
-    height: 340,
-    borderRadius: 20,
-    overflow: "hidden",
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  errorBox: {
-    marginTop: 20,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: Colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: "rgba(251, 113, 133, 0.35)",
-  },
-  errorText: { color: Colors.danger, ...Typography.bodySmall, fontWeight: "600" },
-  noDataCard: {
-    marginTop: 30,
-    backgroundColor: "rgba(255,255,255,0.05)",
-    borderRadius: 24,
-    padding: 30,
-    alignItems: "center",
-  },
-  noDataIconBg: {
-    width: 80, height: 80, borderRadius: 40,
-    backgroundColor: "rgba(244,63,94,0.1)",
-    justifyContent: "center", alignItems: "center", marginBottom: 20,
-  },
-  noDataTitle: {
-    color: Colors.white,
-    ...Typography.screenTitle,
-    marginBottom: 10,
-  },
-  noDataText: {
-    color: Colors.textSecondary,
-    ...Typography.bodySmall,
-    textAlign: "center",
-    marginBottom: 24,
-  },
-  retryBtn: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 36,
-    paddingVertical: 14,
-    borderRadius: 16,
-    width: "80%",
-    alignItems: "center",
-  },
-  retryBtnText: { color: Colors.white, ...Typography.button },
-  guidelinesCard: {
-    marginTop: 10,
-    marginBottom: 6,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    overflow: "hidden",
-  },
-  guidelinesHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 14,
-  },
-  guidelinesHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  guidelinesTitle: {
-    color: Colors.white,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  guidelinesContent: {
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.05)",
-  },
-  guidelinesIntro: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-    marginBottom: 10,
-    marginTop: 10,
-  },
-  guidelineRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 8,
-  },
-  guidelineIcon: {
-    marginRight: 8,
-    marginTop: 2,
-  },
-  guidelineText: {
-    flex: 1,
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  guidelineNote: {
-    flex: 1,
-    color: Colors.accent,
-    fontSize: 11,
-    lineHeight: 15,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scroll: {
+      paddingHorizontal: 22,
+      paddingBottom: 130,
+      paddingTop: 8,
+    },
+    mainCard: {
+      marginTop: 8,
+      borderRadius: 24,
+      padding: 18,
+    },
+    resultBlock: { marginTop: 20 },
+    resultHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 10,
+    },
+    resultHeading: {
+      color: colors.accent,
+      ...Typography.sectionLabel,
+    },
+    clearBtn: { color: colors.accent, ...Typography.buttonSmall },
+    tapHint: {
+      color: colors.textMuted,
+      fontSize: 12,
+      lineHeight: 18,
+      marginBottom: 10,
+      fontWeight: "600",
+    },
+    mapShell: {
+      height: 340,
+      borderRadius: 20,
+      overflow: "hidden",
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    errorBox: {
+      marginTop: 20,
+      padding: 14,
+      borderRadius: 14,
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+    },
+    errorText: { color: colors.danger, ...Typography.bodySmall, fontWeight: "600" },
+    noDataCard: {
+      marginTop: 30,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      borderRadius: 24,
+      padding: 30,
+      alignItems: "center",
+    },
+    noDataIconBg: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+      backgroundColor: colors.dangerSoft,
+      justifyContent: "center",
+      alignItems: "center",
+      marginBottom: 20,
+    },
+    noDataTitle: {
+      color: colors.textPrimary,
+      ...Typography.screenTitle,
+      marginBottom: 10,
+    },
+    noDataText: {
+      color: colors.textSecondary,
+      ...Typography.bodySmall,
+      textAlign: "center",
+      marginBottom: 24,
+    },
+    retryBtn: {
+      backgroundColor: colors.primary,
+      paddingHorizontal: 36,
+      paddingVertical: 14,
+      borderRadius: 16,
+      alignItems: "center",
+    },
+    retryBtnText: { color: colors.buttonText, ...Typography.button },
+    guidelinesCard: {
+      marginTop: 10,
+      marginBottom: 6,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      overflow: "hidden",
+    },
+    guidelinesHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: 14,
+    },
+    guidelinesHeaderLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    guidelinesTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    guidelinesContent: {
+      paddingHorizontal: 14,
+      paddingBottom: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.rowDivider,
+    },
+    guidelinesIntro: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+      marginBottom: 10,
+      marginTop: 10,
+    },
+    guidelineRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      marginBottom: 8,
+    },
+    guidelineIcon: {
+      marginRight: 8,
+      marginTop: 2,
+    },
+    guidelineText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    boldLabel: { fontWeight: "700", color: colors.textPrimary },
+  });

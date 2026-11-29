@@ -11,6 +11,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -21,26 +22,27 @@ import QuestionInput from "../../../components/shared/QuestionInput";
 import ScreenHeader from "../../../components/shared/ScreenHeader";
 import SectionCard from "../../../components/shared/SectionCard";
 import ThemedMessageModal from "../../../components/shared/ThemedMessageModal";
-import Colors from "../../../constants/Colors";
 import { SAMPLE_PAPER2_SECTION_B_QUERY } from "../../../constants/economicsSampleData";
 import { savePaper2Session } from "../../../lib/economicsPaper2Session";
 import { useEconomicsPaper2 } from "../../../src/hooks/useEconomicsPaper2B.js";
+import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
 const MODES = [
-  { id: "text",  label: "Text",  icon: "format-text"   },
-  { id: "image", label: "Image", icon: "image-outline"  },
+  { id: "text", label: "Text", icon: "format-text" },
+  { id: "image", label: "Image", icon: "image-outline" },
 ];
 
 export default function EconomicsPaperTwoSectionBScreen() {
   const router = useRouter();
-  const [mode,          setMode]          = useState("text");
-  const [query,         setQuery]         = useState("");
-  const [imageUri,      setImageUri]      = useState("");
-  const [loading,       setLoading]       = useState(false);
-  const [dialog,        setDialog]        = useState(null);
-  const [showGuidelines,setShowGuidelines]= useState(true);
+  const colors = useThemeStore((s) => s.colors);
+  const styles = useThemedStyles(makeStyles);
+  const [mode, setMode] = useState("text");
+  const [query, setQuery] = useState("");
+  const [imageUri, setImageUri] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [dialog, setDialog] = useState(null);
+  const [showGuidelines, setShowGuidelines] = useState(true);
 
-  // ✅ Real API hook — make sure this hook does NOT return sample/mock data
   const { mutateAsync } = useEconomicsPaper2();
 
   const pickImage = async () => {
@@ -65,7 +67,7 @@ export default function EconomicsPaperTwoSectionBScreen() {
   };
 
   const handleSubmit = async () => {
-    const hasText  = !!query.trim();
+    const hasText = !!query.trim();
     const hasImage = !!imageUri;
 
     if (mode === "text" && !hasText) {
@@ -80,27 +82,24 @@ export default function EconomicsPaperTwoSectionBScreen() {
     try {
       setLoading(true);
 
-      // ✅ 1. Real API call
       const response = await mutateAsync({
         section: "B",
-        query:   hasText  ? query.trim() : "",
-        image:   hasImage ? imageUri     : null,
+        query: hasText ? query.trim() : "",
+        image: hasImage ? imageUri : null,
       });
 
-      // ✅ 2. Save to Section B slot ONLY
       await savePaper2Session({
-        section:   "B",
+        section: "B",
         inputMode: mode,
-        query:     query.trim(),
+        query: query.trim(),
         imageUris: hasImage ? [imageUri] : [],
-        apiResult: response,   // ← real API response, never sample data
+        apiResult: response,
       });
 
-      // ✅ 3. Navigate with section=B param so result screen loads the right slot
       router.push("/economics/paper-2/result?section=B");
     } catch (err) {
       setDialog({
-        title:   "Error",
+        title: "Error",
         message: err?.response?.data?.message || "Server error occurred",
       });
     } finally {
@@ -112,7 +111,7 @@ export default function EconomicsPaperTwoSectionBScreen() {
 
   return (
     <LinearGradient
-      colors={[Colors.backgroundStart, Colors.backgroundMiddle, Colors.backgroundEnd]}
+      colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
       style={{ flex: 1 }}
     >
       <AppDecor />
@@ -144,7 +143,7 @@ export default function EconomicsPaperTwoSectionBScreen() {
                   <MaterialCommunityIcons
                     name="information-outline"
                     size={20}
-                    color={Colors.accent}
+                    color={colors.accent}
                     style={{ marginRight: 8 }}
                   />
                   <Text style={styles.guidelinesTitle}>Section B Guidelines</Text>
@@ -152,7 +151,7 @@ export default function EconomicsPaperTwoSectionBScreen() {
                 <MaterialCommunityIcons
                   name={showGuidelines ? "chevron-up" : "chevron-down"}
                   size={20}
-                  color={Colors.textMuted}
+                  color={colors.textMuted}
                 />
               </Pressable>
 
@@ -163,25 +162,25 @@ export default function EconomicsPaperTwoSectionBScreen() {
                   </Text>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={Colors.primary} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Input: </Text>
+                      <Text style={styles.boldLabel}>Input: </Text>
                       Submit a single typed question or upload exactly 1 photo containing the question.
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="format-list-bulleted" size={16} color={Colors.accent} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="format-list-bulleted" size={16} color={colors.accent} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Command Words (Text): </Text>
+                      <Text style={styles.boldLabel}>Command Words (Text): </Text>
                       The AI automatically allocates marks based on command words: Define (2m), Explain (4m), Analyse (6m), Discuss (8m).
                     </Text>
                   </View>
 
                   <View style={styles.guidelineRow}>
-                    <MaterialCommunityIcons name="alert-circle-outline" size={16} color={Colors.accent} style={styles.guidelineIcon} />
+                    <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.accent} style={styles.guidelineIcon} />
                     <Text style={styles.guidelineText}>
-                      <Text style={{ fontWeight: "700", color: Colors.white }}>Image Marks: </Text>
+                      <Text style={styles.boldLabel}>Image Marks: </Text>
                       In image mode, marks are extracted directly from the uploaded photo.
                     </Text>
                   </View>
@@ -194,20 +193,23 @@ export default function EconomicsPaperTwoSectionBScreen() {
               {MODES.map((m) => {
                 const active = mode === m.id;
                 return (
-                  <Pressable
+                  <TouchableOpacity
                     key={m.id}
+                    activeOpacity={0.82}
                     onPress={() => setMode(m.id)}
-                    style={[styles.modeTab, active && styles.modeTabActive]}
+                    style={{ flex: 1 }}
                   >
-                    <MaterialCommunityIcons
-                      name={m.icon}
-                      size={18}
-                      color={active ? Colors.accent : Colors.textMuted}
-                    />
-                    <Text style={[styles.modeTabText, active && styles.modeTabTextActive]}>
-                      {m.label}
-                    </Text>
-                  </Pressable>
+                    <View style={[styles.modeTab, active && styles.modeTabActive]}>
+                      <MaterialCommunityIcons
+                        name={m.icon}
+                        size={18}
+                        color={active ? colors.accent : colors.textMuted}
+                      />
+                      <Text style={[styles.modeTabText, active && styles.modeTabTextActive]}>
+                        {m.label}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -223,7 +225,7 @@ export default function EconomicsPaperTwoSectionBScreen() {
                   helperText="Include command words and marks for accurate part detection."
                 />
                 <Pressable onPress={fillSample} style={styles.sampleLink}>
-                  <MaterialCommunityIcons name="text-short" size={16} color={Colors.accent} />
+                  <MaterialCommunityIcons name="text-short" size={16} color={colors.accent} />
                   <Text style={styles.sampleLinkText}>Use sample question</Text>
                 </Pressable>
               </SectionCard>
@@ -233,12 +235,12 @@ export default function EconomicsPaperTwoSectionBScreen() {
                   <View style={styles.previewWrap}>
                     <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="contain" />
                     <Pressable onPress={() => setImageUri("")} style={styles.removeImage}>
-                      <MaterialCommunityIcons name="close" size={18} color={Colors.white} />
+                      <MaterialCommunityIcons name="close" size={18} color={colors.white} />
                     </Pressable>
                   </View>
                 ) : (
                   <Pressable onPress={pickImage} style={styles.uploadBox}>
-                    <MaterialCommunityIcons name="image-plus" size={36} color={Colors.textMuted} />
+                    <MaterialCommunityIcons name="image-plus" size={36} color={colors.textMuted} />
                     <Text style={styles.uploadTitle}>Upload question photo</Text>
                     <Text style={styles.uploadHint}>One image only for Section B</Text>
                   </Pressable>
@@ -280,163 +282,164 @@ export default function EconomicsPaperTwoSectionBScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scroll: {
-    paddingHorizontal: 22,
-    paddingBottom: 40,
-    paddingTop: 8,
-  },
-  modeRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: 18,
-  },
-  modeTab: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  modeTabActive: {
-    backgroundColor: "rgba(79, 209, 197, 0.12)",
-    borderColor: "rgba(79, 209, 197, 0.4)",
-  },
-  modeTabText: {
-    color: Colors.textMuted,
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  modeTabTextActive: {
-    color: Colors.accent,
-  },
-  sampleLink: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 4,
-  },
-  sampleLinkText: {
-    color: Colors.accent,
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  imageSection: {
-    marginTop: 0,
-  },
-  uploadBox: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 32,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: Colors.cardBorder,
-    backgroundColor: Colors.surfaceAlt,
-  },
-  uploadTitle: {
-    color: Colors.textSecondary,
-    fontWeight: "700",
-    fontSize: 15,
-    marginTop: 12,
-  },
-  uploadHint: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginTop: 4,
-    textAlign: "center",
-  },
-  previewWrap: {
-    position: "relative",
-    borderRadius: 16,
-    overflow: "hidden",
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  preview: {
-    width: "100%",
-    height: 200,
-  },
-  removeImage: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  changePhoto: {
-    alignItems: "center",
-    marginTop: 12,
-  },
-  changePhotoText: {
-    color: Colors.accent,
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  submitWrap: {
-    marginTop: 8,
-  },
-  guidelinesCard: {
-    marginTop: 10,
-    marginBottom: 6,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    overflow: "hidden",
-  },
-  guidelinesHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 14,
-  },
-  guidelinesHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  guidelinesTitle: {
-    color: Colors.white,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  guidelinesContent: {
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.05)",
-  },
-  guidelinesIntro: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-    marginBottom: 10,
-    marginTop: 10,
-  },
-  guidelineRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 8,
-  },
-  guidelineIcon: {
-    marginRight: 8,
-    marginTop: 2,
-  },
-  guidelineText: {
-    flex: 1,
-    color: Colors.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    scroll: {
+      paddingHorizontal: 22,
+      paddingBottom: 40,
+      paddingTop: 8,
+    },
+    modeRow: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: 18,
+    },
+    modeTab: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    modeTabActive: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    modeTabText: {
+      color: colors.textMuted,
+      fontWeight: "700",
+      fontSize: 13,
+    },
+    modeTabTextActive: {
+      color: colors.accent,
+    },
+    sampleLink: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginTop: 4,
+    },
+    sampleLinkText: {
+      color: colors.accent,
+      fontWeight: "700",
+      fontSize: 13,
+    },
+    imageSection: {
+      marginTop: 0,
+    },
+    uploadBox: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 32,
+      paddingHorizontal: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.cardBorder,
+      backgroundColor: colors.surfaceAlt,
+    },
+    uploadTitle: {
+      color: colors.textSecondary,
+      fontWeight: "700",
+      fontSize: 15,
+      marginTop: 12,
+    },
+    uploadHint: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginTop: 4,
+      textAlign: "center",
+    },
+    previewWrap: {
+      position: "relative",
+      borderRadius: 16,
+      overflow: "hidden",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    preview: {
+      width: "100%",
+      height: 200,
+    },
+    removeImage: {
+      position: "absolute",
+      top: 10,
+      right: 10,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: "rgba(0,0,0,0.55)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    changePhoto: {
+      alignItems: "center",
+      marginTop: 12,
+    },
+    changePhotoText: {
+      color: colors.accent,
+      fontWeight: "700",
+      fontSize: 13,
+    },
+    submitWrap: {
+      marginTop: 8,
+    },
+    guidelinesCard: {
+      marginTop: 10,
+      marginBottom: 6,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      overflow: "hidden",
+    },
+    guidelinesHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: 14,
+    },
+    guidelinesHeaderLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    guidelinesTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    guidelinesContent: {
+      paddingHorizontal: 14,
+      paddingBottom: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.rowDivider,
+    },
+    guidelinesIntro: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+      marginBottom: 10,
+      marginTop: 10,
+    },
+    guidelineRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      marginBottom: 8,
+    },
+    guidelineIcon: {
+      marginRight: 8,
+      marginTop: 2,
+    },
+    guidelineText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    boldLabel: { fontWeight: "700", color: colors.textPrimary },
+  });
