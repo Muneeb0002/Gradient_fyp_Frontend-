@@ -159,6 +159,12 @@ const historyCount = apiResponse?.total ?? MOCK_HISTORY.length ?? 0;
         icon="account-school-outline"
         onPress={() => router.push("/super-admin/users/create")}
       />
+      <PortalMenuCard
+        title="Broadcast notification"
+        subtitle="Send push alerts to all users"
+        icon="bullhorn-outline"
+        onPress={() => router.push("/super-admin/broadcast")}
+      />
 
       <AppLogoutButton onPress={() => setLogoutVisible(true)} />
 

@@ -1,5 +1,4 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -17,14 +16,18 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import RecentActivityHome from "../components/activity/RecentActivityHome";
+import NotificationBellButton from "../components/notifications/NotificationBellButton";
+import NotificationsInboxModal from "../components/notifications/NotificationsInboxModal";
 import AppDecor from "../components/shared/AppDecor";
 import SectionHeading from "../components/shared/SectionHeading";
 import SubjectCard from "../components/shared/SubjectCard";
 import ThemedConfirmModal from "../components/shared/ThemedConfirmModal";
 import Colors from "../constants/Colors";
+import { clearAuthSession } from "../lib/authSession";
 import { getProfile } from "../lib/storage";
 import useChatHistory from "../src/hooks/useChatHistory";
 import useExitOnBack from "../src/hooks/useExitOnBack";
+import { useNotifications } from "../src/hooks/useNotifications";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -39,6 +42,7 @@ export default function Dashboard() {
   const { exitVisible, setExitVisible, confirmExit } = useExitOnBack(true);
   
   const { data: count, isLoading, isError } = useChatHistory();
+  const { unreadCount } = useNotifications();
   
   const totalCount = isLoading ? "..." : isError ? "0" : count?.count ?? 0;
 
@@ -64,7 +68,7 @@ export default function Dashboard() {
 
   const confirmLogout = async () => {
     try {
-      await AsyncStorage.removeItem("token");
+      await clearAuthSession();
       queryClient.clear();
       setShowLogoutModal(false);
       router.replace("/welcome");
@@ -154,17 +158,10 @@ export default function Dashboard() {
             </Pressable>
 
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <Pressable
+              <NotificationBellButton
+                unreadCount={unreadCount}
                 onPress={() => setShowNotificationsModal(true)}
-                style={styles.iconBtn}
-                hitSlop={8}
-              >
-                <Ionicons
-                  name="notifications-outline"
-                  size={22}
-                  color={Colors.white}
-                />
-              </Pressable>
+              />
               <Pressable
                 onPress={handleLogout} // Pehle wala replace logic ab handleLogout mein hai
                 style={styles.iconBtn}
@@ -258,31 +255,10 @@ export default function Dashboard() {
           </Pressable>
         </ScrollView>
 
-        <Modal
+        <NotificationsInboxModal
           visible={showNotificationsModal}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowNotificationsModal(false)}
-        >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Notifications</Text>
-              <Text style={styles.modalText}>No new notifications yet.</Text>
-              <View style={[styles.modalActions, { marginTop: 18 }]}>
-                <Pressable
-                  onPress={() => setShowNotificationsModal(false)}
-                  style={({ pressed }) => [
-                    styles.modalBtn,
-                    styles.modalBtnOk,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <Text style={styles.modalBtnOkText}>OK</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        </Modal>
+          onClose={() => setShowNotificationsModal(false)}
+        />
 
         <Modal
           visible={showLogoutModal}

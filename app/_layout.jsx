@@ -6,8 +6,17 @@ import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import StartupSplash from "../components/startup/StartupSplash";
 import Colors from "../constants/Colors";
+import {
+  configureNotificationHandler,
+  ensureDefaultNotificationChannel,
+  registerAndSaveFcmToken,
+  setupNotificationListeners,
+} from "../lib/notifications";
 import { PortalStudentsProvider } from "../src/context/PortalStudentsContext";
+import { NOTIFICATIONS_QUERY_KEY } from "../src/hooks/useNotifications";
 import "../global.css";
+
+configureNotificationHandler();
 
 try {
   SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -22,6 +31,21 @@ export default function RootLayout() {
     try {
       SplashScreen.preventAutoHideAsync().catch(() => {});
     } catch (_) {}
+  }, []);
+
+  useEffect(() => {
+    void ensureDefaultNotificationChannel().catch(() => {});
+    void registerAndSaveFcmToken().catch(() => {});
+
+    const refreshNotifications = () => {
+      void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
+    };
+
+    const cleanup = setupNotificationListeners({
+      onReceive: refreshNotifications,
+      onResponse: refreshNotifications,
+    });
+    return cleanup;
   }, []);
 
   return (

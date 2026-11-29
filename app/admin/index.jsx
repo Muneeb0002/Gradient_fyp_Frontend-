@@ -74,6 +74,12 @@ export default function AdminDashboardScreen() {
         onPress={() => router.push("/admin/students")}
       />
       <PortalMenuCard
+        title="Broadcast notification"
+        subtitle="Send push alerts to all users"
+        icon="bullhorn-outline"
+        onPress={() => router.push("/admin/broadcast")}
+      />
+      <PortalMenuCard
         title="Team directory"
         subtitle="Administrator roster overview"
         icon="account-group-outline"

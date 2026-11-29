@@ -20,8 +20,8 @@ import InputField from "../../components/auth/InputField";
 import PrimaryButton from "../../components/auth/PrimaryButton";
 import AppDecor from "../../components/shared/AppDecor";
 import Colors from "../../constants/Colors";
+import { clearAuthSession } from "../../lib/authSession";
 import { getProfile, saveProfile } from "../../lib/storage";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQueryClient } from "@tanstack/react-query";
 
 export default function SettingsScreen() {
@@ -68,7 +68,7 @@ export default function SettingsScreen() {
 
   const confirmLogout = async () => {
     try {
-      await AsyncStorage.removeItem("token");
+      await clearAuthSession();
       queryClient.clear();
       setShowLogoutModal(false);
       router.replace("/welcome");

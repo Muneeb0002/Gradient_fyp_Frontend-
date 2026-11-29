@@ -1,10 +1,9 @@
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Modal,
   Platform,
   Pressable, ScrollView,
   StyleSheet,
@@ -12,6 +11,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import RecentActivityHome from "../../components/activity/RecentActivityHome";
+import NotificationBellButton from "../../components/notifications/NotificationBellButton";
+import NotificationsInboxModal from "../../components/notifications/NotificationsInboxModal";
 import AppDecor from "../../components/shared/AppDecor";
 import SectionHeading from "../../components/shared/SectionHeading";
 import SubjectCard from "../../components/shared/SubjectCard";
@@ -20,6 +21,7 @@ import Colors from "../../constants/Colors";
 import { getProfile } from "../../lib/storage";
 import useChatHistory from "../../src/hooks/useChatHistory";
 import useExitOnBack from "../../src/hooks/useExitOnBack";
+import { useNotifications } from "../../src/hooks/useNotifications";
 
 
 export default function HomeTab() {
@@ -32,6 +34,7 @@ export default function HomeTab() {
   const { exitVisible, setExitVisible, confirmExit } = useExitOnBack(true);
 
   const { data: count, isLoading, isError } = useChatHistory();
+  const { unreadCount } = useNotifications();
 
 
   useFocusEffect(
@@ -85,9 +88,10 @@ export default function HomeTab() {
               <Text style={styles.name} numberOfLines={1}>{displayName}</Text>
             </View>
             <View style={styles.actions}>
-              <Pressable onPress={() => setShowNotifModal(true)} style={styles.iconBtn}>
-                <Ionicons name="notifications-outline" size={22} color={Colors.white} />
-              </Pressable>
+              <NotificationBellButton
+                unreadCount={unreadCount}
+                onPress={() => setShowNotifModal(true)}
+              />
             </View>
           </View>
 
@@ -150,17 +154,10 @@ export default function HomeTab() {
         </ScrollView>
 
         {/* Notifications Modal */}
-        <Modal visible={showNotifModal} transparent animationType="fade" onRequestClose={() => setShowNotifModal(false)}>
-          <View style={styles.backdrop}>
-            <View style={styles.modal}>
-              <Text style={styles.modalTitle}>Notifications</Text>
-              <Text style={styles.modalText}>No new notifications yet.</Text>
-              <Pressable onPress={() => setShowNotifModal(false)} style={{ marginTop: 18, alignSelf: "flex-end" }}>
-                <Text style={{ color: Colors.accent, fontWeight: "800", fontSize: 15 }}>OK</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
+        <NotificationsInboxModal
+          visible={showNotifModal}
+          onClose={() => setShowNotifModal(false)}
+        />
       </SafeAreaView>
     </LinearGradient>
   );

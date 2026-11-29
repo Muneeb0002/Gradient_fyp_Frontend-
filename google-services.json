@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "973686442370",
+    "project_id": "fcm--for-gradiant",
+    "storage_bucket": "fcm--for-gradiant.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:973686442370:android:3fe41d685d63ee0ee4279b",
+        "android_client_info": {
+          "package_name": "com.muneeb0002.gradiant"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "973686442370-ohuuap2rhpfd1r6rqf52cjt1qhlr319d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.muneeb0002.gradiant",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "973686442370-takk9f3jhnrmqpt0ia0uqn49j21pqfom.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAjOvePUWFv3KTwqk9FTcW_67ML99WmzKo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "973686442370-takk9f3jhnrmqpt0ia0uqn49j21pqfom.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
