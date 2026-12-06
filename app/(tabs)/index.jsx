@@ -13,7 +13,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import RecentActivityHome from "../../components/activity/RecentActivityHome";
 import NotificationBellButton from "../../components/notifications/NotificationBellButton";
-import NotificationsInboxModal from "../../components/notifications/NotificationsInboxModal";
 import AppDecor from "../../components/shared/AppDecor";
 import SectionHeading from "../../components/shared/SectionHeading";
 import SubjectCard from "../../components/shared/SubjectCard";
@@ -29,7 +28,6 @@ export default function HomeTab() {
   const params = useLocalSearchParams();
   const authMessage = params?.authMessage;
   const [displayName, setDisplayName] = useState("Student");
-  const [showNotifModal, setShowNotifModal] = useState(false);
   const [dismissedMsg, setDismissedMsg] = useState(null);
   const showBanner = Boolean(authMessage) && dismissedMsg !== authMessage;
   const { exitVisible, setExitVisible, confirmExit } = useExitOnBack(true);
@@ -90,7 +88,7 @@ export default function HomeTab() {
             <View style={styles.actions}>
               <NotificationBellButton
                 unreadCount={unreadCount}
-                onPress={() => setShowNotifModal(true)}
+                onPress={() => router.push("/notifications")}
               />
             </View>
           </View>
@@ -157,12 +155,6 @@ export default function HomeTab() {
             </View>
           </TouchableOpacity>
         </ScrollView>
-
-        {/* Notifications Modal */}
-        <NotificationsInboxModal
-          visible={showNotifModal}
-          onClose={() => setShowNotifModal(false)}
-        />
       </SafeAreaView>
     </LinearGradient>
   );

@@ -18,7 +18,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import RecentActivityHome from "../components/activity/RecentActivityHome";
 import NotificationBellButton from "../components/notifications/NotificationBellButton";
-import NotificationsInboxModal from "../components/notifications/NotificationsInboxModal";
 import AppDecor from "../components/shared/AppDecor";
 import SectionHeading from "../components/shared/SectionHeading";
 import SubjectCard from "../components/shared/SubjectCard";
@@ -40,7 +39,6 @@ export default function Dashboard() {
   const [displayName, setDisplayName] = useState("Abdullah Rana");
   const [photoUri, setPhotoUri] = useState("");
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [dismissedMsg, setDismissedMsg] = useState(null);
   const showBanner = Boolean(authMessage) && dismissedMsg !== authMessage;
   const { exitVisible, setExitVisible, confirmExit } = useExitOnBack(true);
@@ -152,7 +150,7 @@ export default function Dashboard() {
             <View style={{ flexDirection: "row", gap: 8 }}>
               <NotificationBellButton
                 unreadCount={unreadCount}
-                onPress={() => setShowNotificationsModal(true)}
+                onPress={() => router.push("/notifications")}
               />
               <TouchableOpacity activeOpacity={0.8} onPress={handleLogout} hitSlop={8}>
                 <View style={styles.iconBtn}>
@@ -237,11 +235,6 @@ export default function Dashboard() {
             </View>
           </TouchableOpacity>
         </ScrollView>
-
-        <NotificationsInboxModal
-          visible={showNotificationsModal}
-          onClose={() => setShowNotificationsModal(false)}
-        />
 
         <Modal
           visible={showLogoutModal}
