@@ -2,10 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import StartupSplash from "../components/startup/StartupSplash";
 import {
   configureNotificationHandler,
   ensureDefaultNotificationChannel,
@@ -26,14 +25,11 @@ try {
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
-  const [showSplash, setShowSplash] = useState(true);
   const mode = useThemeStore((s) => s.mode);
   const styles = useThemedStyles(makeStyles);
 
   useEffect(() => {
-    try {
-      SplashScreen.preventAutoHideAsync().catch(() => {});
-    } catch (_) {}
+    SplashScreen.hideAsync().catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -57,10 +53,10 @@ export default function RootLayout() {
         <SafeAreaProvider>
           <StatusBar style={mode === "light" ? "dark" : "light"} />
           <View style={styles.root}>
-            <Stack screenOptions={{ headerShown: false }} />
-            {showSplash ? (
-              <StartupSplash onFinish={() => setShowSplash(false)} />
-            ) : null}
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="index" options={{ animation: "fade" }} />
+              <Stack.Screen name="welcome" options={{ animation: "fade" }} />
+            </Stack>
           </View>
         </SafeAreaProvider>
       </PortalStudentsProvider>

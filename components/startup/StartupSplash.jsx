@@ -37,7 +37,7 @@ export default function StartupSplash({ onFinish }) {
     let cancelled = false;
 
     async function run() {
-      await SplashScreen.hideAsync().catch(() => {});
+      await SplashScreen.hideAsync().catch(() => { });
 
       Animated.parallel([
         Animated.timing(blobTop, {
