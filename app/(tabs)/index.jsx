@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -14,7 +14,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import RecentActivityHome from "../../components/activity/RecentActivityHome";
 import NotificationBellButton from "../../components/notifications/NotificationBellButton";
 import AppDecor from "../../components/shared/AppDecor";
-import SectionHeading from "../../components/shared/SectionHeading";
 import SubjectCard from "../../components/shared/SubjectCard";
 import ThemedConfirmModal from "../../components/shared/ThemedConfirmModal";
 import { getProfile } from "../../lib/storage";
@@ -37,6 +36,12 @@ export default function HomeTab() {
 
   const { data: count, isLoading, isError } = useChatHistory();
   const { unreadCount } = useNotifications();
+
+  const questionCount = isLoading ? "..." : isError ? "0" : (count?.count ?? 0);
+  const numericCount = !isLoading && !isError ? Number(count?.count ?? 0) : 0;
+  const totalChats = Array.isArray(count?.data)
+    ? count.data.length
+    : Number(count?.count ?? 0);
 
   useFocusEffect(
     useCallback(() => {
@@ -79,70 +84,75 @@ export default function HomeTab() {
             </View>
           ) : null}
 
-          {/* Top Row: greeting + actions (NO settings icon here anymore) */}
+          {/* Top Row: greeting + notification bell */}
           <View style={styles.topRow}>
-            <View>
+            <View style={styles.greetingWrap}>
               <Text style={styles.hello}>Hello,</Text>
-              <Text style={styles.name} numberOfLines={1}>{displayName}</Text>
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {displayName}
+                </Text>
+                <View style={styles.userBadge}>
+                  <Ionicons name="person" size={13} color={colors.accent} />
+                </View>
+              </View>
             </View>
             <View style={styles.actions}>
               <NotificationBellButton
                 unreadCount={unreadCount}
                 onPress={() => router.push("/notifications")}
+                style={styles.bellBtn}
               />
             </View>
           </View>
 
           {/* Stats card */}
-          <LinearGradient
-            colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.statCard}
-          >
-            <View style={styles.statInner}>
+          <View style={styles.statCard}>
+            <View style={styles.statTopRow}>
               <View style={styles.statIcon}>
-                <MaterialCommunityIcons name="chart-box-outline" size={26} color={colors.accent} />
+                <MaterialCommunityIcons
+                  name="chart-box-outline"
+                  size={24}
+                  color={colors.accent}
+                />
               </View>
-              <View style={{ flex: 1, marginLeft: 14 }}>
+              <View style={styles.statRightCol}>
                 <Text style={styles.statLabel}>Total questions asked</Text>
-
-                {/* ⬇️ YAHA DATA DYNAMIC HO GAYA ⬇️ */}
-                <Text style={styles.statNum}>
-                  {isLoading ? (
-                    "..."
-                  ) : isError ? (
-                    "0"
-                  ) : (
-                    count?.count ?? 0
-                  )}
+                <View style={styles.statValueRow}>
+                  <Text style={styles.statNum}>{questionCount}</Text>
+                  <View style={styles.statBadge}>
+                    <Text style={styles.statBadgeTxt}>This week</Text>
+                  </View>
+                </View>
+                <Text style={styles.statCaption}>
+                  {numericCount === 0
+                    ? "Ask your first question to get started"
+                    : "Keep up your study momentum"}
                 </Text>
               </View>
-              <View style={styles.statBadge}>
-                <Text style={styles.statBadgeTxt}>This week</Text>
-              </View>
             </View>
-          </LinearGradient>
+          </View>
 
+          {/* Quick Action Cards */}
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push("/quizzes")}
-            style={styles.quizCenterCard}
+            style={[styles.actionCard, { marginBottom: 12 }]}
           >
-            <View style={styles.quizCenterIcon}>
+            <View style={styles.actionIconCircle}>
               <MaterialCommunityIcons
-                name="clipboard-list-outline"
-                size={25}
+                name="clipboard-check-outline"
+                size={23}
                 color={colors.accent}
               />
             </View>
-            <View style={styles.quizCenterCopy}>
-              <Text style={styles.quizCenterTitle}>Quiz center</Text>
-              <Text style={styles.quizCenterSubtitle}>Practise with subject quizzes</Text>
+            <View style={styles.actionCopy}>
+              <Text style={styles.actionTitle}>Quiz Center</Text>
+              <Text style={styles.actionSubtitle}>Practice with subject quizzes</Text>
             </View>
             <MaterialCommunityIcons
               name="chevron-right"
-              size={23}
+              size={22}
               color={colors.textMuted}
             />
           </TouchableOpacity>
@@ -150,56 +160,81 @@ export default function HomeTab() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => router.push("/issues")}
-            style={styles.quizCenterCard}
+            style={[styles.actionCard, { marginBottom: 22 }]}
           >
-            <View style={styles.quizCenterIcon}>
+            <View style={styles.actionIconCircle}>
               <MaterialCommunityIcons
                 name="lifebuoy"
-                size={25}
+                size={23}
                 color={colors.accent}
               />
             </View>
-            <View style={styles.quizCenterCopy}>
-              <Text style={styles.quizCenterTitle}>Support & issues</Text>
-              <Text style={styles.quizCenterSubtitle}>Report and track an issue</Text>
+            <View style={styles.actionCopy}>
+              <Text style={styles.actionTitle}>Support & Issues</Text>
+              <Text style={styles.actionSubtitle}>Report and track an issue</Text>
             </View>
             <MaterialCommunityIcons
               name="chevron-right"
-              size={23}
+              size={22}
               color={colors.textMuted}
             />
           </TouchableOpacity>
 
-          <SectionHeading title="Your subjects" icon="view-grid-outline" />
+          {/* Your subjects */}
+          <View style={styles.sectionHeader}>
+            <MaterialCommunityIcons
+              name="view-grid-outline"
+              size={20}
+              color={colors.accent}
+            />
+            <Text style={styles.sectionTitle}>Your subjects</Text>
+          </View>
           <View style={styles.subjectGrid}>
-            <SubjectCard title="Mathematics" icon="calculator-variant" onPress={() => router.push("/maths")} />
-            <SubjectCard title="History" icon="book-open-page-variant" onPress={() => router.push("/history")} />
-            <SubjectCard title="Geography" icon="earth" onPress={() => router.push("/geography")} />
-            <SubjectCard title="Economics" icon="chart-line" onPress={() => router.push("/economics")} />
+            <SubjectCard
+              title="Mathematics"
+              subtitle="Numerical & Graphs"
+              icon="calculator-variant"
+              onPress={() => router.push("/maths")}
+            />
+            <SubjectCard
+              title="History"
+              subtitle="Theory & Sources"
+              icon="book-open-page-variant"
+              onPress={() => router.push("/history")}
+            />
+            <SubjectCard
+              title="Geography"
+              subtitle="Maps & Theory"
+              icon="earth"
+              onPress={() => router.push("/geography")}
+            />
+            <SubjectCard
+              title="Economics"
+              subtitle="Paper 1 & 2"
+              icon="chart-line"
+              onPress={() => router.push("/economics")}
+            />
           </View>
 
-          {/* Recent Activity */}
-          <SectionHeading
-            title="Chats"
-            icon="history"
-            style={{ marginTop: 22 }}
-            onViewAll={() => router.push("/activity")}
-          />
+          {/* Recent Activity / Chats */}
+          <View style={[styles.sectionHeader, { marginTop: 14 }]}>
+            <MaterialCommunityIcons
+              name="message-outline"
+              size={20}
+              color={colors.accent}
+            />
+            <Text style={styles.sectionTitle}>Chats</Text>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push("/activity")}
+              hitSlop={8}
+            >
+              <Text style={styles.viewAllText}>
+                {totalChats > 0 ? `View all (${totalChats})` : "View all"}
+              </Text>
+            </TouchableOpacity>
+          </View>
           <RecentActivityHome />
-
-          {/* Replay Intro Tour */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => router.push("/onboarding")}
-            style={{ marginTop: 20 }}
-          >
-            <View style={styles.tourBtn}>
-              <View style={styles.tourBtnInner}>
-                <MaterialCommunityIcons name="play-circle-outline" size={22} color={colors.accent} />
-                <Text style={styles.tourBtnText}>Replay intro tour</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
     </LinearGradient>
@@ -222,36 +257,83 @@ const makeStyles = (colors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      marginBottom: 22,
-      paddingTop: 8,
+      marginBottom: 20,
+      paddingTop: 6,
     },
-    hello: { color: colors.textSecondary, fontSize: 13, fontWeight: "600" },
-    name: { color: colors.accent, fontWeight: "800", fontSize: 22, marginTop: 2, maxWidth: 200 },
+    greetingWrap: {
+      flex: 1,
+      marginRight: 12,
+      minWidth: 0,
+    },
+    hello: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      fontWeight: "500",
+    },
+    nameRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginTop: 2,
+      gap: 8,
+    },
+    name: {
+      color: colors.textPrimary,
+      fontWeight: "800",
+      fontSize: 23,
+      letterSpacing: -0.3,
+      flexShrink: 1,
+    },
+    userBadge: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     actions: { flexDirection: "row", gap: 8 },
-    statCard: {
-      borderRadius: 22,
-      padding: 2,
-      marginBottom: 24,
+    bellBtn: {
+      width: 46,
+      height: 46,
+      borderRadius: 23,
+      backgroundColor: colors.surface,
+      borderColor: colors.cardBorder,
       ...Platform.select({
         ios: {
           shadowColor: colors.primary,
-          shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: 0.16,
-          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.12,
+          shadowRadius: 8,
         },
-        android: { elevation: 4 },
+        android: { elevation: 3 },
       }),
     },
-    statInner: {
-      flexDirection: "row",
-      alignItems: "center",
+    statCard: {
+      borderRadius: 22,
       backgroundColor: colors.surface,
-      borderRadius: 20,
-      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      padding: 18,
+      marginBottom: 16,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.12,
+          shadowRadius: 12,
+        },
+        android: { elevation: 3 },
+      }),
+    },
+    statTopRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
     },
     statIcon: {
-      width: 48,
-      height: 48,
+      width: 50,
+      height: 50,
       borderRadius: 14,
       backgroundColor: colors.surfaceAlt,
       alignItems: "center",
@@ -259,64 +341,106 @@ const makeStyles = (colors) =>
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
-    statLabel: { color: colors.textSecondary, fontSize: 13 },
-    statNum: { color: colors.textPrimary, fontSize: 32, fontWeight: "800", marginTop: 4 },
+    statRightCol: {
+      flex: 1,
+      marginLeft: 14,
+    },
+    statLabel: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    statValueRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 4,
+    },
+    statNum: {
+      color: colors.textPrimary,
+      fontSize: 34,
+      fontWeight: "800",
+      lineHeight: 40,
+    },
     statBadge: {
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      borderRadius: 999,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
-      marginLeft: 10,
     },
-    statBadgeTxt: { color: colors.textMuted, fontSize: 11, fontWeight: "700" },
-    quizCenterCard: {
+    statBadgeTxt: {
+      color: colors.textSecondary,
+      fontSize: 11.5,
+      fontWeight: "600",
+    },
+    statCaption: {
+      marginTop: 6,
+      color: colors.textMuted,
+      fontSize: 12.5,
+    },
+    actionCard: {
       flexDirection: "row",
       alignItems: "center",
-      padding: 14,
-      marginBottom: 22,
-      borderRadius: 18,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: 20,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
+        },
+        android: { elevation: 2 },
+      }),
     },
-    quizCenterIcon: {
+    actionIconCircle: {
       width: 46,
       height: 46,
+      borderRadius: 23,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 14,
       backgroundColor: colors.accentSoft,
     },
-    quizCenterCopy: {
+    actionCopy: {
       flex: 1,
       marginLeft: 12,
     },
-    quizCenterTitle: {
+    actionTitle: {
       color: colors.textPrimary,
-      fontSize: 14,
+      fontSize: 14.5,
       fontWeight: "800",
     },
-    quizCenterSubtitle: {
+    actionSubtitle: {
       color: colors.textMuted,
       fontSize: 12,
       marginTop: 3,
     },
-    subjectGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
-    tourBtn: {
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      backgroundColor: colors.surfaceAlt,
-      overflow: "hidden",
-    },
-    tourBtnInner: {
+    sectionHeader: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: 14,
-      paddingHorizontal: 16,
+      marginBottom: 12,
     },
-    tourBtnText: { marginLeft: 10, color: colors.accent, fontSize: 15, fontWeight: "700" },
+    sectionTitle: {
+      marginLeft: 8,
+      flex: 1,
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: "800",
+    },
+    viewAllText: {
+      color: colors.accent,
+      fontSize: 13.5,
+      fontWeight: "700",
+    },
+    subjectGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+    },
   });

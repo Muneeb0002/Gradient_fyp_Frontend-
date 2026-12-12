@@ -5,14 +5,15 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,7 +28,6 @@ import {
 import { matchPortalLogin } from "../../lib/portalAuth";
 import { useGoogleSignInFlow } from "../../src/hooks/useGoogleSignInFlow.js";
 import { useLogin } from "../../src/hooks/useLogin.js";
-import { useScrollFieldIntoView } from "../../src/hooks/useScrollFieldIntoView.js";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 function GoogleLogoIcon({ size = 20 }) {
@@ -72,8 +72,6 @@ export default function LoginScreen() {
   const [errorModal, setErrorModal] = useState(null);
   const [passwordHidden, setPasswordHidden] = useState(true);
   const [focusedField, setFocusedField] = useState(null);
-  const { scrollRef, fieldWrapRef, onScroll, scrollFieldIntoView } =
-    useScrollFieldIntoView();
   const isBusy = isPending || isGooglePending;
 
   const handleGoogleLogin = () => {
@@ -174,29 +172,14 @@ export default function LoginScreen() {
         onClose={() => setErrorModal(null)}
         confirmLabel="OK"
       />
-      <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom", "left", "right"]}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
         >
-          <ScrollView
-            ref={scrollRef}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
-          >
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={8}
-              style={styles.backBtn}
-            >
-              <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
-            </Pressable>
+          <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+            <View style={styles.content}>
 
             <View style={styles.header}>
               <Image
@@ -256,7 +239,7 @@ export default function LoginScreen() {
                 ) : null}
               </View>
 
-              <View ref={fieldWrapRef} collapsable={false} style={styles.fieldGroup}>
+              <View style={styles.fieldGroup}>
                 <View
                   style={[
                     styles.inputBox,
@@ -281,10 +264,7 @@ export default function LoginScreen() {
                       setFormData({ ...formData, password: text });
                       setErrors((e) => ({ ...e, password: "" }));
                     }}
-                    onFocus={() => {
-                      setFocusedField("password");
-                      scrollFieldIntoView();
-                    }}
+                    onFocus={() => setFocusedField("password")}
                     onBlur={() =>
                       setFocusedField((f) => (f === "password" ? null : f))
                     }
@@ -376,7 +356,8 @@ export default function LoginScreen() {
                 <Text style={styles.footerAccount}>Account</Text>
               </Pressable>
             </View>
-          </ScrollView>
+            </View>
+          </TouchableWithoutFeedback>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </LinearGradient>
@@ -385,29 +366,18 @@ export default function LoginScreen() {
 
 const makeStyles = (colors) =>
   StyleSheet.create({
-    scrollContent: {
-      flexGrow: 1,
-      paddingHorizontal: 26,
-      paddingTop: 14,
-      paddingBottom: 160,
-    },
-    backBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      alignItems: "center",
+    content: {
+      flex: 1,
       justifyContent: "center",
-      marginBottom: 12,
+      paddingHorizontal: 26,
+      paddingVertical: 16,
     },
     header: {
-      marginBottom: 24,
+      marginBottom: 20,
     },
     logo: {
-      width: 164,
-      height: 116,
+      width: 152,
+      height: 104,
       alignSelf: "center",
     },
     title: {
@@ -527,7 +497,7 @@ const makeStyles = (colors) =>
     dividerRow: {
       flexDirection: "row",
       alignItems: "center",
-      marginVertical: 24,
+      marginVertical: 20,
     },
     dividerLine: {
       flex: 1,
@@ -569,7 +539,7 @@ const makeStyles = (colors) =>
       flexDirection: "row",
       justifyContent: "center",
       alignItems: "center",
-      marginTop: 28,
+      marginTop: 22,
     },
     footerCreate: {
       color: colors.textPrimary,
