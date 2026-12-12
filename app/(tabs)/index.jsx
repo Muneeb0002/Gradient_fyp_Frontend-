@@ -124,6 +124,52 @@ export default function HomeTab() {
             </View>
           </LinearGradient>
 
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push("/quizzes")}
+            style={styles.quizCenterCard}
+          >
+            <View style={styles.quizCenterIcon}>
+              <MaterialCommunityIcons
+                name="clipboard-list-outline"
+                size={25}
+                color={colors.accent}
+              />
+            </View>
+            <View style={styles.quizCenterCopy}>
+              <Text style={styles.quizCenterTitle}>Quiz center</Text>
+              <Text style={styles.quizCenterSubtitle}>Practise with subject quizzes</Text>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={23}
+              color={colors.textMuted}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push("/issues")}
+            style={styles.quizCenterCard}
+          >
+            <View style={styles.quizCenterIcon}>
+              <MaterialCommunityIcons
+                name="lifebuoy"
+                size={25}
+                color={colors.accent}
+              />
+            </View>
+            <View style={styles.quizCenterCopy}>
+              <Text style={styles.quizCenterTitle}>Support & issues</Text>
+              <Text style={styles.quizCenterSubtitle}>Report and track an issue</Text>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={23}
+              color={colors.textMuted}
+            />
+          </TouchableOpacity>
+
           <SectionHeading title="Your subjects" icon="view-grid-outline" />
           <View style={styles.subjectGrid}>
             <SubjectCard title="Mathematics" icon="calculator-variant" onPress={() => router.push("/maths")} />
@@ -225,6 +271,38 @@ const makeStyles = (colors) =>
       marginLeft: 10,
     },
     statBadgeTxt: { color: colors.textMuted, fontSize: 11, fontWeight: "700" },
+    quizCenterCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 14,
+      marginBottom: 22,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    quizCenterIcon: {
+      width: 46,
+      height: 46,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 14,
+      backgroundColor: colors.accentSoft,
+    },
+    quizCenterCopy: {
+      flex: 1,
+      marginLeft: 12,
+    },
+    quizCenterTitle: {
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "800",
+    },
+    quizCenterSubtitle: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginTop: 3,
+    },
     subjectGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
     tourBtn: {
       borderRadius: 16,

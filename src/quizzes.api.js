@@ -1,0 +1,212 @@
+import api from "./api/axios.api.js";
+
+function normalizeQuizQuestion(raw) {
+  if (!raw) return null;
+  return {
+    _id: String(raw._id ?? ""),
+    prompt: raw.prompt ?? "",
+    options: Array.isArray(raw.options)
+      ? raw.options.map((option) => ({
+          key: String(option?.key ?? ""),
+          text: option?.text ?? "",
+        }))
+      : [],
+    marks: Number(raw.marks ?? 0),
+  };
+}
+
+/**
+ * Normalize a published quiz payload from the backend.
+ */
+export function normalizeQuiz(raw) {
+  if (!raw) return null;
+  const questions = Array.isArray(raw.questions)
+    ? raw.questions.map(normalizeQuizQuestion).filter(Boolean)
+    : [];
+
+  return {
+    _id: String(raw._id ?? ""),
+    title: raw.title ?? "",
+    description: raw.description ?? "",
+    subject: raw.subject ?? "",
+    topic: raw.topic ?? "",
+    instructions: raw.instructions ?? "",
+    durationMinutes:
+      typeof raw.durationMinutes === "number" ? raw.durationMinutes : Number(raw.durationMinutes ?? 0),
+    passingPercentage:
+      typeof raw.passingPercentage === "number"
+        ? raw.passingPercentage
+        : Number(raw.passingPercentage ?? 0),
+    totalMarks: Number(raw.totalMarks ?? 0),
+    questions,
+  };
+}
+
+function normalizeAttemptQuestion(raw) {
+  if (!raw) return null;
+  const marks = Number(raw.marks ?? 0);
+  const isCorrect = Boolean(raw.isCorrect);
+
+  return {
+    questionId: String(raw.questionId ?? raw._id ?? ""),
+    prompt: raw.prompt ?? "",
+    options: Array.isArray(raw.options) ? raw.options : [],
+    selectedOption: raw.selectedOption ?? null,
+    marks,
+    correctOption: raw.correctOption ?? null,
+    isCorrect,
+    awardedMarks:
+      typeof raw.awardedMarks === "number" ? raw.awardedMarks : isCorrect ? marks : 0,
+  };
+}
+
+/**
+ * Normalize a quiz attempt summary or detailed attempt response.
+ */
+export function normalizeAttempt(raw) {
+  if (!raw) return null;
+  const id = String(raw.attemptId ?? raw._id ?? "");
+  const rawQuestions = Array.isArray(raw.questions)
+    ? raw.questions
+    : Array.isArray(raw.answers)
+      ? raw.answers
+      : [];
+  const questions = rawQuestions.map(normalizeAttemptQuestion).filter(Boolean);
+
+  return {
+    _id: id,
+    attemptId: id,
+    quizId: String(raw.quizId ?? ""),
+    quizTitle: raw.quizTitle ?? "",
+    subject: raw.subject ?? "",
+    topic: raw.topic ?? "",
+    passingPercentage:
+      typeof raw.passingPercentage === "number"
+        ? raw.passingPercentage
+        : Number(raw.passingPercentage ?? 0),
+    totalMarks: Number(raw.totalMarks ?? 0),
+    obtainedMarks: Number(raw.obtainedMarks ?? 0),
+    percentage: Number(raw.percentage ?? 0),
+    passed: Boolean(raw.passed),
+    correctCount: Number(raw.correctCount ?? 0),
+    incorrectCount: Number(raw.incorrectCount ?? 0),
+    unansweredCount: Number(raw.unansweredCount ?? 0),
+    status: raw.status ?? "",
+    submittedAt: raw.submittedAt ?? null,
+    gradedAt: raw.gradedAt ?? null,
+    questions,
+    answers: questions,
+  };
+}
+
+/**
+ * Convert an answers array or questionId->option map into strict backend submission format.
+ */
+export function formatAttemptAnswers(answers) {
+  if (!answers) return [];
+
+  const entries = Array.isArray(answers)
+    ? answers.map((item) => [item?.questionId, item?.selectedOption])
+    : Object.entries(answers);
+
+  return entries
+    .map(([questionId, selectedOption]) => {
+      const cleanId = String(questionId ?? "").trim();
+      const cleanOption = String(selectedOption ?? "")
+        .trim()
+        .toUpperCase();
+      if (!cleanId || !cleanOption) return null;
+      return {
+        questionId: cleanId,
+        selectedOption: cleanOption,
+      };
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Fetch paginated published quizzes with optional subject and search filters.
+ */
+export const fetchPublishedQuizzes = async ({
+  page = 1,
+  limit = 20,
+  subject,
+  search,
+} = {}) => {
+  const params = { page, limit };
+  const cleanSubject = typeof subject === "string" ? subject.trim() : "";
+  const cleanSearch = typeof search === "string" ? search.trim() : "";
+
+  if (cleanSubject) params.subject = cleanSubject;
+  if (cleanSearch) params.search = cleanSearch;
+
+  const response = await api.get("/quizzes", { params });
+  const payload = response.data ?? {};
+  const list = Array.isArray(payload.data)
+    ? payload.data.map(normalizeQuiz).filter(Boolean)
+    : [];
+
+  return {
+    success: Boolean(payload.success ?? true),
+    total: Number(payload.total ?? list.length),
+    page: Number(payload.page ?? page),
+    limit: Number(payload.limit ?? limit),
+    data: list,
+  };
+};
+
+/**
+ * Fetch a single published quiz by ID without correct answers.
+ */
+export const fetchQuizById = async (quizId) => {
+  const response = await api.get(`/quizzes/${encodeURIComponent(String(quizId))}`);
+  return normalizeQuiz(response.data?.data);
+};
+
+/**
+ * Submit a student's selected quiz answers for backend grading.
+ */
+export const submitQuizAttempt = async ({ quizId, answers }) => {
+  const response = await api.post("/quiz-attempts", {
+    quizId: String(quizId),
+    answers: formatAttemptAnswers(answers),
+  });
+  const payload = response.data ?? {};
+  return {
+    success: Boolean(payload.success ?? true),
+    message: payload.message ?? "Quiz attempt submitted successfully.",
+    data: normalizeAttempt(payload.data),
+  };
+};
+
+/**
+ * Fetch paginated quiz attempts for the authenticated student.
+ */
+export const fetchMyQuizAttempts = async ({ page = 1, limit = 20 } = {}) => {
+  const response = await api.get("/quiz-attempts/my", {
+    params: { page, limit },
+  });
+  const payload = response.data ?? {};
+  const list = Array.isArray(payload.data)
+    ? payload.data.map(normalizeAttempt).filter(Boolean)
+    : [];
+
+  return {
+    success: Boolean(payload.success ?? true),
+    total: Number(payload.total ?? list.length),
+    page: Number(payload.page ?? page),
+    limit: Number(payload.limit ?? limit),
+    data: list,
+  };
+};
+
+/**
+ * Fetch full details and question-by-question review for a single student attempt.
+ */
+export const fetchQuizAttemptById = async (attemptId) => {
+  const response = await api.get(
+    `/quiz-attempts/${encodeURIComponent(String(attemptId))}`
+  );
+  return normalizeAttempt(response.data?.data);
+};
+
