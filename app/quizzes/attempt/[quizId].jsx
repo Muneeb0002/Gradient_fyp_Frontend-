@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,9 +13,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppDecor from "../../../components/shared/AppDecor";
 import ScreenHeader from "../../../components/shared/ScreenHeader";
+import ThemedConfirmModal from "../../../components/shared/ThemedConfirmModal";
 import { getApiErrorMessage } from "../../../lib/apiErrors";
 import { useQuizDetails, useSubmitQuizAttempt } from "../../../src/hooks/useQuizzes";
 import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
+import { toast } from "../../../src/store/useToastStore";
 
 export default function QuizAttemptScreen() {
   const router = useRouter();
@@ -28,9 +29,16 @@ export default function QuizAttemptScreen() {
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
+  const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const colors = useThemeStore((s) => s.colors);
   const styles = useThemedStyles(makeStyles);
   const question = quiz?.questions[currentIndex];
+  const unansweredCount = quiz
+    ? quiz.questions.filter((item) => !answers[item._id]).length
+    : 0;
+  const submitConfirmMessage = unansweredCount
+    ? `You have ${unansweredCount} unanswered question${unansweredCount === 1 ? "" : "s"}. Submit anyway?`
+    : "Are you ready to submit your answers?";
 
   const saveAttemptAndOpenResult = async () => {
     if (isSubmitting || !quiz) return;
@@ -45,35 +53,23 @@ export default function QuizAttemptScreen() {
         throw new Error("The quiz was submitted, but no attempt ID was returned.");
       }
 
+      setSubmitConfirmVisible(false);
+      toast.success("Quiz submitted successfully!");
       router.replace({
         pathname: "/quizzes/result",
         params: { attemptId },
       });
     } catch (err) {
-      Alert.alert(
-        "Could not submit quiz",
-        getApiErrorMessage(err, "Please try submitting again.")
-      );
+      setSubmitConfirmVisible(false);
+      toast.error(getApiErrorMessage(err, "Please try submitting again."), {
+        title: "Could not submit quiz",
+      });
     }
   };
 
   const submitAttempt = () => {
     if (isSubmitting || !quiz) return;
-
-    const unansweredCount = quiz.questions.filter((item) => !answers[item._id]).length;
-    const message = unansweredCount
-      ? `You have ${unansweredCount} unanswered question${unansweredCount === 1 ? "" : "s"}. Submit anyway?`
-      : "Are you ready to submit your answers?";
-
-    Alert.alert("Submit quiz?", message, [
-      { text: "Keep checking", style: "cancel" },
-      {
-        text: "Submit",
-        onPress: () => {
-          void saveAttemptAndOpenResult();
-        },
-      },
-    ]);
+    setSubmitConfirmVisible(true);
   };
 
   return (
@@ -82,6 +78,19 @@ export default function QuizAttemptScreen() {
       style={{ flex: 1 }}
     >
       <AppDecor />
+      <ThemedConfirmModal
+        visible={submitConfirmVisible}
+        icon="send-check-outline"
+        title="Submit quiz?"
+        message={submitConfirmMessage}
+        cancelLabel="Keep checking"
+        confirmLabel="Submit"
+        loading={isSubmitting}
+        onCancel={() => setSubmitConfirmVisible(false)}
+        onConfirm={() => {
+          void saveAttemptAndOpenResult();
+        }}
+      />
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView
           showsVerticalScrollIndicator={false}

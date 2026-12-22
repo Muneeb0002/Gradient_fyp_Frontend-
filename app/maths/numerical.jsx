@@ -17,9 +17,9 @@ import AppDecor from "../../components/shared/AppDecor";
 import QuestionInput from "../../components/shared/QuestionInput";
 import ScreenHeader from "../../components/shared/ScreenHeader";
 import SectionCard from "../../components/shared/SectionCard";
-import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
 import { openSubjectResult } from "../../lib/subjectNavigation";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 const MARK_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -30,7 +30,6 @@ export default function MathsNumericalScreen() {
   const [query, setQuery] = useState("");
   const [marks, setMarks] = useState(null);
   const [marksError, setMarksError] = useState(false);
-  const [dialog, setDialog] = useState(null);
   const [showGuidelines, setShowGuidelines] = useState(true);
 
   const handleSelectMark = (m) => {
@@ -41,24 +40,21 @@ export default function MathsNumericalScreen() {
   const handleSolve = () => {
     if (!query.trim()) {
       setMarksError(true);
-      setDialog({
+      toast.error("Please enter your maths question before solving.", {
         title: "Question required",
-        message: "Please enter your maths question before solving.",
       });
       return;
     }
 
     if (!marks) {
       setMarksError(true);
-      setDialog({
+      toast.error("Please select marks from 1 to 9 for your answer.", {
         title: "Select marks",
-        message: "Please select marks from 1 to 9 for your answer.",
       });
       return;
     }
 
     setMarksError(false);
-    setDialog(null);
 
     openSubjectResult(router, {
       pathname: "/maths/solution",
@@ -76,12 +72,6 @@ export default function MathsNumericalScreen() {
       style={{ flex: 1 }}
     >
       <AppDecor />
-      <ThemedMessageModal
-        visible={!!dialog}
-        title={dialog?.title ?? ""}
-        message={dialog?.message ?? ""}
-        onClose={() => setDialog(null)}
-      />
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView
           showsVerticalScrollIndicator={false}

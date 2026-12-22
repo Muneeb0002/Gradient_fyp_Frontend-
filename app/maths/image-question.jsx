@@ -19,10 +19,10 @@ import AppLoader from "../../components/shared/AppLoader";
 import QuestionInput from "../../components/shared/QuestionInput";
 import ScreenHeader from "../../components/shared/ScreenHeader";
 import SectionCard from "../../components/shared/SectionCard";
-import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
 import { openSubjectResult } from "../../lib/subjectNavigation";
 import useGraphAnalysis from "../../src/hooks/useMathsGraphAnalysis";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 export default function MathsImageQuestionScreen() {
   const router = useRouter();
@@ -30,16 +30,14 @@ export default function MathsImageQuestionScreen() {
   const styles = useThemedStyles(makeStyles);
   const [uri, setUri] = useState(null);
   const [note, setNote] = useState("");
-  const [dialog, setDialog] = useState(null);
   const [showGuidelines, setShowGuidelines] = useState(true);
   const { mutate: analyzeGraph, isPending } = useGraphAnalysis();
 
   const pickImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      setDialog({
+      toast.error("Allow photo library access to attach a question image.", {
         title: "Permission needed",
-        message: "Allow photo library access to attach a question image.",
       });
       return;
     }
@@ -54,9 +52,8 @@ export default function MathsImageQuestionScreen() {
 
   const handleSolve = () => {
     if (!uri) {
-      setDialog({
+      toast.error("Please upload a photo of your maths question first.", {
         title: "Image required",
-        message: "Please upload a photo of your maths question first.",
       });
       return;
     }
@@ -79,6 +76,11 @@ export default function MathsImageQuestionScreen() {
             },
           });
         },
+        onError: (err) => {
+          toast.error(err?.message || "Could not analyze image.", {
+            title: "Analysis failed",
+          });
+        },
       }
     );
   };
@@ -93,12 +95,6 @@ export default function MathsImageQuestionScreen() {
       style={styles.flex1}
     >
       <AppDecor />
-      <ThemedMessageModal
-        visible={!!dialog}
-        title={dialog?.title ?? ""}
-        message={dialog?.message ?? ""}
-        onClose={() => setDialog(null)}
-      />
       <SafeAreaView style={styles.flex1}>
         <ScrollView
           showsVerticalScrollIndicator={false}

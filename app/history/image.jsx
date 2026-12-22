@@ -4,7 +4,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
-  Alert,
   Image,
   Platform,
   Pressable,
@@ -22,6 +21,7 @@ import { setPendingHistoryImage } from "../../lib/pendingHistoryImage";
 import { openSubjectResult } from "../../lib/subjectNavigation";
 import useHistoryImageTheory from "../../src/hooks/useHistoryImageTheory";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 const MAX_IMAGES = 1;
 
@@ -39,11 +39,11 @@ export default function HistoryImageScreen() {
   const pickImage = async () => {
     try {
       if (images.length >= MAX_IMAGES) {
-        Alert.alert(
-          "Limit reached",
+        toast.error(
           MAX_IMAGES === 1
             ? "Only 1 source image is allowed."
-            : `You can add up to ${MAX_IMAGES} images.`
+            : `You can add up to ${MAX_IMAGES} images.`,
+          { title: "Limit reached" }
         );
         return;
       }
@@ -51,10 +51,9 @@ export default function HistoryImageScreen() {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        Alert.alert(
-          "Permission required",
-          "Please allow gallery access to upload image."
-        );
+        toast.error("Please allow gallery access to upload image.", {
+          title: "Permission required",
+        });
         return;
       }
 
@@ -69,7 +68,7 @@ export default function HistoryImageScreen() {
         const selected = result.assets[0];
 
         if (!selected.base64) {
-          Alert.alert("Error", "Image conversion failed.");
+          toast.error("Image conversion failed.", { title: "Error" });
           return;
         }
 
@@ -82,7 +81,7 @@ export default function HistoryImageScreen() {
       }
     } catch (error) {
       console.log("Pick Image Error:", error);
-      Alert.alert("Error", "Failed to pick image.");
+      toast.error("Failed to pick image.", { title: "Error" });
     }
   };
 
@@ -93,7 +92,9 @@ export default function HistoryImageScreen() {
   const handleGenerate = async () => {
     try {
       if (!images.length) {
-        Alert.alert("Image required", "Please upload an image first.");
+        toast.error("Please upload an image first.", {
+          title: "Image required",
+        });
         return;
       }
 
@@ -129,15 +130,14 @@ export default function HistoryImageScreen() {
         },
 
         onError: (error) => {
-          Alert.alert(
-            "Analysis Failed",
-            error?.message || "Something went wrong"
-          );
+          toast.error(error?.message || "Something went wrong", {
+            title: "Analysis Failed",
+          });
         },
       });
     } catch (error) {
       console.log(error);
-      Alert.alert("Error", "Failed to process image.");
+      toast.error("Failed to process image.", { title: "Error" });
     }
   };
 

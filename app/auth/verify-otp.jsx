@@ -18,6 +18,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import AppDecor from "../../components/shared/AppDecor";
 import { useResetPassword } from "../../src/hooks/useResetPassword";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 export default function VerifyOtpScreen() {
   const router = useRouter();
@@ -34,7 +35,6 @@ export default function VerifyOtpScreen() {
 
   const { mutate, isPending } = useResetPassword();
   const [errors, setErrors] = useState({ email: "", otp: "", newPassword: "" });
-  const [serverError, setServerError] = useState("");
   const [focusedField, setFocusedField] = useState(null);
   const [passwordHidden, setPasswordHidden] = useState(true);
 
@@ -50,8 +50,6 @@ export default function VerifyOtpScreen() {
     if (isPending) return;
 
     const { email, otp, newPassword } = formData;
-
-    setServerError("");
 
     const nextErrors = { email: "", otp: "", newPassword: "" };
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -78,16 +76,12 @@ export default function VerifyOtpScreen() {
 
     mutate(formData, {
       onSuccess: (data) => {
-        router.replace({
-          pathname: "/auth/login",
-          params: {
-            authMessage: data?.message || "OTP verification successful",
-          },
-        });
+        toast.success(data?.message || "Password updated successfully.");
+        router.replace("/auth/login");
       },
       onError: (err) => {
         const errorMsg = err.response?.data?.message || "Password reset failed.";
-        setServerError(errorMsg);
+        toast.error(errorMsg, { title: "Reset failed" });
       },
     });
   };
@@ -154,7 +148,6 @@ export default function VerifyOtpScreen() {
                     onChangeText={(text) => {
                       setFormData({ ...formData, email: text });
                       setErrors((e) => ({ ...e, email: "" }));
-                      if (serverError) setServerError("");
                     }}
                     onFocus={() => setFocusedField("email")}
                     onBlur={() =>
@@ -195,7 +188,6 @@ export default function VerifyOtpScreen() {
                     onChangeText={(text) => {
                       setFormData({ ...formData, otp: text });
                       setErrors((e) => ({ ...e, otp: "" }));
-                      if (serverError) setServerError("");
                     }}
                     onFocus={() => setFocusedField("otp")}
                     onBlur={() =>
@@ -237,7 +229,6 @@ export default function VerifyOtpScreen() {
                     onChangeText={(text) => {
                       setFormData({ ...formData, newPassword: text });
                       setErrors((e) => ({ ...e, newPassword: "" }));
-                      if (serverError) setServerError("");
                     }}
                     onFocus={() => setFocusedField("newPassword")}
                     onBlur={() =>
@@ -266,12 +257,6 @@ export default function VerifyOtpScreen() {
                   <Text style={styles.fieldError}>{errors.newPassword}</Text>
                 ) : null}
               </View>
-
-              {serverError ? (
-                <View style={styles.serverErrorBox}>
-                  <Text style={styles.serverErrorText}>{serverError}</Text>
-                </View>
-              ) : null}
 
               <TouchableOpacity
                 activeOpacity={0.86}

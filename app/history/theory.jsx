@@ -17,10 +17,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AppDecor from "../../components/shared/AppDecor";
 import AppLoader from "../../components/shared/AppLoader";
 import QuestionInput from "../../components/shared/QuestionInput";
-import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
 import { openSubjectResult } from "../../lib/subjectNavigation";
 import { useAskAI } from "../../src/hooks/useAskAI.js";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 const MARK_OPTIONS = [
   { value: 4, label: "4 Marks", hint: "Short Answer\n(PEE)" },
@@ -34,24 +34,21 @@ export default function HistoryTheoryScreen() {
   const styles = useThemedStyles(makeStyles);
   const [marks, setMarks] = useState(null);
   const [question, setQuestion] = useState("");
-  const [dialog, setDialog] = useState(null);
   const [showGuidelines, setShowGuidelines] = useState(true);
 
   const { mutateAsync, isPending } = useAskAI();
 
   const handleGenerate = async () => {
     if (!question.trim()) {
-      setDialog({
+      toast.error("Please enter a question first.", {
         title: "Missing question",
-        message: "Please enter a question first.",
       });
       return;
     }
 
     if (marks == null) {
-      setDialog({
+      toast.error("Please select marks.", {
         title: "Select marks",
-        message: "Please select marks.",
       });
       return;
     }
@@ -71,9 +68,8 @@ export default function HistoryTheoryScreen() {
         },
       });
     } catch (error) {
-      setDialog({
+      toast.error("Failed to generate answer. Please try again.", {
         title: "Something went wrong",
-        message: "Failed to generate answer. Please try again.",
       });
       console.error(error);
     }
@@ -86,12 +82,6 @@ export default function HistoryTheoryScreen() {
     >
       <AppDecor />
       <SafeAreaView style={styles.safe}>
-        <ThemedMessageModal
-          visible={!!dialog}
-          title={dialog?.title}
-          message={dialog?.message ?? ""}
-          onClose={() => setDialog(null)}
-        />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.flex}

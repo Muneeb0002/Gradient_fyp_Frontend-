@@ -125,37 +125,6 @@ export function formatAttemptAnswers(answers) {
 }
 
 /**
- * Fetch paginated published quizzes with optional subject and search filters.
- */
-export const fetchPublishedQuizzes = async ({
-  page = 1,
-  limit = 20,
-  subject,
-  search,
-} = {}) => {
-  const params = { page, limit };
-  const cleanSubject = typeof subject === "string" ? subject.trim() : "";
-  const cleanSearch = typeof search === "string" ? search.trim() : "";
-
-  if (cleanSubject) params.subject = cleanSubject;
-  if (cleanSearch) params.search = cleanSearch;
-
-  const response = await api.get("/quizzes", { params });
-  const payload = response.data ?? {};
-  const list = Array.isArray(payload.data)
-    ? payload.data.map(normalizeQuiz).filter(Boolean)
-    : [];
-
-  return {
-    success: Boolean(payload.success ?? true),
-    total: Number(payload.total ?? list.length),
-    page: Number(payload.page ?? page),
-    limit: Number(payload.limit ?? limit),
-    data: list,
-  };
-};
-
-/**
  * Fetch a single published quiz by ID without correct answers.
  */
 export const fetchQuizById = async (quizId) => {
@@ -208,5 +177,53 @@ export const fetchQuizAttemptById = async (attemptId) => {
     `/quiz-attempts/${encodeURIComponent(String(attemptId))}`
   );
   return normalizeAttempt(response.data?.data);
+};
+
+const VALID_DIFFICULTIES = new Set(["easy", "medium", "hard"]);
+
+/**
+ * Generate a private AI quiz for the authenticated student.
+ */
+export const generateAiQuiz = async ({
+  subject,
+  topic,
+  questionCount = 5,
+  difficulty = "medium",
+} = {}) => {
+  const cleanSubject = typeof subject === "string" ? subject.trim() : "";
+  const cleanTopic = typeof topic === "string" ? topic.trim() : "";
+
+  if (!cleanSubject && !cleanTopic) {
+    throw new Error("Please enter a subject or a topic.");
+  }
+
+  const parsedCount = Number.parseInt(String(questionCount), 10);
+  const clampedCount = Number.isNaN(parsedCount)
+    ? 5
+    : Math.min(20, Math.max(1, parsedCount));
+
+  const normalizedDifficulty =
+    typeof difficulty === "string" ? difficulty.trim().toLowerCase() : "medium";
+  const safeDifficulty = VALID_DIFFICULTIES.has(normalizedDifficulty)
+    ? normalizedDifficulty
+    : "medium";
+
+  const requestBody = {
+    questionCount: clampedCount,
+    difficulty: safeDifficulty,
+  };
+  if (cleanSubject) requestBody.subject = cleanSubject;
+  if (cleanTopic) requestBody.topic = cleanTopic;
+
+  const response = await api.post("/quizzes/generate", requestBody, {
+    timeout: 120000,
+  });
+  const payload = response.data ?? {};
+
+  return {
+    success: Boolean(payload.success ?? true),
+    message: payload.message ?? "AI quiz generated successfully.",
+    data: normalizeQuiz(payload.data),
+  };
 };
 

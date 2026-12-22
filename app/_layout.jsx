@@ -5,13 +5,13 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { GlobalToast } from "../components/shared/AppToast";
 import {
   configureNotificationHandler,
   ensureDefaultNotificationChannel,
   registerAndSaveFcmToken,
   setupNotificationListeners,
 } from "../lib/notifications";
-import { PortalStudentsProvider } from "../src/context/PortalStudentsContext";
 import { NOTIFICATIONS_QUERY_KEY } from "../src/hooks/useNotifications";
 import { useThemeStore, useThemedStyles } from "../src/store/useThemeStore";
 import "../global.css";
@@ -49,17 +49,16 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PortalStudentsProvider>
-        <SafeAreaProvider>
-          <StatusBar style={mode === "light" ? "dark" : "light"} />
-          <View style={styles.root}>
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="index" options={{ animation: "fade" }} />
-              <Stack.Screen name="welcome" options={{ animation: "fade" }} />
-            </Stack>
-          </View>
-        </SafeAreaProvider>
-      </PortalStudentsProvider>
+      <SafeAreaProvider>
+        <StatusBar style={mode === "light" ? "dark" : "light"} />
+        <View style={styles.root}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="index" options={{ animation: "fade" }} />
+            <Stack.Screen name="welcome" options={{ animation: "fade" }} />
+          </Stack>
+        </View>
+        <GlobalToast />
+      </SafeAreaProvider>
     </QueryClientProvider>
   );
 }

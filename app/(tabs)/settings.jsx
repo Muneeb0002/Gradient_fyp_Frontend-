@@ -5,9 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  Alert,
   Image,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,9 +14,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppDecor from "../../components/shared/AppDecor";
+import ThemedConfirmModal from "../../components/shared/ThemedConfirmModal";
 import { clearAuthSession } from "../../lib/authSession";
 import { getProfile, saveProfile } from "../../lib/storage";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 const SETTINGS_MENU_ITEMS = [
   {
@@ -44,6 +44,12 @@ const SETTINGS_MENU_ITEMS = [
     label: "Appearance",
     icon: "palette-outline",
     route: "/settings-appearance",
+  },
+  {
+    key: "issues",
+    label: "Support & Issues",
+    icon: "lifebuoy",
+    route: "/issues",
   },
   {
     key: "about",
@@ -79,7 +85,9 @@ export default function SettingsScreen() {
   const pickPhoto = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Allow photo library access to set a profile photo.");
+      toast.error("Allow photo library access to set a profile photo.", {
+        title: "Permission needed",
+      });
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -92,6 +100,7 @@ export default function SettingsScreen() {
       const uri = result.assets[0].uri;
       setPhotoUri(uri);
       await saveProfile({ photoUri: uri });
+      toast.success("Profile photo updated.");
     }
   };
 
@@ -104,10 +113,11 @@ export default function SettingsScreen() {
       await clearAuthSession();
       queryClient.clear();
       setShowLogoutModal(false);
+      toast.success("Logged out successfully.");
       router.replace("/welcome");
     } catch {
       setShowLogoutModal(false);
-      Alert.alert("Error", "Logout failed, try again.");
+      toast.error("Logout failed, try again.");
     }
   };
 
@@ -197,45 +207,18 @@ export default function SettingsScreen() {
           <View style={{ height: 110 }} />
         </ScrollView>
 
-        {/* ── Custom Logout Confirmation Modal ── */}
-        <Modal
+        {/* ── Common Logout Confirmation Modal ── */}
+        <ThemedConfirmModal
           visible={showLogoutModal}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowLogoutModal(false)}
-        >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <View style={styles.modalIconWrap}>
-                <Ionicons name="log-out-outline" size={32} color={colors.danger} />
-              </View>
-              <Text style={styles.modalTitle}>Logout</Text>
-              <Text style={styles.modalText}>
-                Are you sure you want to logout? You will need to login again.
-              </Text>
-              <View style={styles.modalActions}>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => setShowLogoutModal(false)}
-                  style={{ flex: 1 }}
-                >
-                  <View style={styles.modalBtnCancel}>
-                    <Text style={styles.modalBtnCancelText}>Cancel</Text>
-                  </View>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={confirmLogout}
-                  style={{ flex: 1 }}
-                >
-                  <View style={styles.modalBtnLogout}>
-                    <Text style={styles.modalBtnLogoutText}>Yes, Logout</Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
+          icon="logout"
+          title="Logout"
+          message="Are you sure you want to logout? You will need to login again."
+          cancelLabel="Cancel"
+          confirmLabel="Yes, Logout"
+          destructive
+          onCancel={() => setShowLogoutModal(false)}
+          onConfirm={confirmLogout}
+        />
       </SafeAreaView>
     </LinearGradient>
   );
@@ -343,58 +326,4 @@ const makeStyles = (colors) =>
       gap: 14,
     },
     logoutText: { color: colors.danger, fontSize: 16, fontWeight: "700" },
-
-    // Logout Modal
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: colors.backdrop,
-      justifyContent: "center",
-      paddingHorizontal: 24,
-    },
-    modalCard: {
-      borderRadius: 24,
-      padding: 24,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      alignItems: "center",
-    },
-    modalIconWrap: {
-      width: 64,
-      height: 64,
-      borderRadius: 20,
-      backgroundColor: colors.dangerSoft,
-      borderWidth: 1,
-      borderColor: colors.dangerBorder,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 16,
-    },
-    modalTitle: { color: colors.textPrimary, fontSize: 22, fontWeight: "800", marginBottom: 8 },
-    modalText: {
-      color: colors.textSecondary,
-      fontSize: 14,
-      lineHeight: 22,
-      textAlign: "center",
-      marginBottom: 24,
-    },
-    modalActions: { flexDirection: "row", gap: 12, width: "100%" },
-    modalBtnCancel: {
-      paddingVertical: 14,
-      borderRadius: 14,
-      backgroundColor: colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      alignItems: "center",
-    },
-    modalBtnCancelText: { color: colors.textSecondary, fontWeight: "700", fontSize: 15 },
-    modalBtnLogout: {
-      paddingVertical: 14,
-      borderRadius: 14,
-      backgroundColor: colors.dangerSoft,
-      borderWidth: 1,
-      borderColor: colors.dangerBorder,
-      alignItems: "center",
-    },
-    modalBtnLogoutText: { color: colors.danger, fontWeight: "800", fontSize: 15 },
   });

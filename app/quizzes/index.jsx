@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
-  RefreshControl,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,79 +17,94 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AppDecor from "../../components/shared/AppDecor";
 import ScreenHeader from "../../components/shared/ScreenHeader";
 import { getApiErrorMessage } from "../../lib/apiErrors";
-import { usePublishedQuizzes } from "../../src/hooks/useQuizzes";
+import { useGenerateAiQuiz } from "../../src/hooks/useQuizzes";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
-const PAGE_LIMIT = 20;
+const SUBJECT_PRESETS = [
+  { value: "history", label: "History" },
+  { value: "geography", label: "Geography" },
+  { value: "economics", label: "Economics" },
+  { value: "math", label: "Math" },
+  { value: "physics", label: "Physics" },
+  { value: "islamiat", label: "Islamiat" },
+];
+
+const QUESTION_COUNT_PRESETS = [3, 5, 10, 15, 20];
+
+const DIFFICULTY_OPTIONS = [
+  { value: "easy", label: "Easy" },
+  { value: "medium", label: "Medium" },
+  { value: "hard", label: "Hard" },
+];
 
 export default function QuizzesScreen() {
   const router = useRouter();
-  const [page, setPage] = useState(1);
-  const [searchInput, setSearchInput] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [selectedSubject, setSelectedSubject] = useState("");
-
   const colors = useThemeStore((s) => s.colors);
   const styles = useThemedStyles(makeStyles);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const nextSearch = searchInput.trim();
-      setDebouncedSearch((prev) => {
-        if (prev !== nextSearch) setPage(1);
-        return nextSearch;
-      });
-    }, 350);
+  const [subject, setSubject] = useState("");
+  const [topic, setTopic] = useState("");
+  const [questionCount, setQuestionCount] = useState(5);
+  const [difficulty, setDifficulty] = useState("medium");
 
-    return () => clearTimeout(timer);
-  }, [searchInput]);
+  const { mutate, isPending } = useGenerateAiQuiz();
 
-  const { data, isLoading, isError, error, isRefetching, refetch } =
-    usePublishedQuizzes({
-      page,
-      limit: PAGE_LIMIT,
-      subject: selectedSubject,
-      search: debouncedSearch,
-    });
+  const normalizedSubject = subject.trim().toLowerCase();
+  const canSubmit = Boolean(subject.trim() || topic.trim()) && !isPending;
 
-  const baseQuizzesQuery = usePublishedQuizzes(
-    {
-      page: 1,
-      limit: PAGE_LIMIT,
-      subject: "",
-      search: "",
-    },
-    { staleTime: 60 * 1000 }
-  );
-
-  const quizzes = data?.data ?? [];
-  const total = data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
-  const hasActiveFilters = Boolean(debouncedSearch || selectedSubject);
-
-  const availableSubjects = useMemo(() => {
-    const merged = new Set();
-    const sources = [
-      ...(baseQuizzesQuery.data?.data ?? []),
-      ...(data?.data ?? []),
-    ];
-    sources.forEach((quiz) => {
-      const subject = typeof quiz?.subject === "string" ? quiz.subject.trim() : "";
-      if (subject) merged.add(subject);
-    });
-    return Array.from(merged).sort((a, b) => a.localeCompare(b));
-  }, [baseQuizzesQuery.data?.data, data?.data]);
-
-  const handleSelectSubject = (subject) => {
-    setSelectedSubject((prev) => (prev === subject ? "" : subject));
-    setPage(1);
+  const handleToggleSubjectChip = (value) => {
+    setSubject((prev) => (prev.trim().toLowerCase() === value ? "" : value));
   };
 
-  const clearFilters = () => {
-    setSearchInput("");
-    setDebouncedSearch("");
-    setSelectedSubject("");
-    setPage(1);
+  const handleSubjectChange = (text) => {
+    setSubject(text);
+  };
+
+  const handleTopicChange = (text) => {
+    setTopic(text);
+  };
+
+  const adjustQuestionCount = (delta) => {
+    setQuestionCount((prev) => Math.min(20, Math.max(1, prev + delta)));
+  };
+
+  const handleSubmit = () => {
+    const cleanSubject = subject.trim();
+    const cleanTopic = topic.trim();
+
+    if (!cleanSubject && !cleanTopic) {
+      toast.error("Please enter a subject or a topic.");
+      return;
+    }
+
+    mutate(
+      {
+        subject: cleanSubject,
+        topic: cleanTopic,
+        questionCount,
+        difficulty,
+      },
+      {
+        onSuccess: (res) => {
+          toast.success("AI quiz generated!");
+          const createdId = res?.data?._id;
+          if (createdId) {
+            router.push(`/quizzes/${createdId}`);
+          }
+        },
+        onError: (err) => {
+          const message =
+            err?.code === "ECONNABORTED"
+              ? "Quiz generation timed out. Try fewer questions or try again."
+              : getApiErrorMessage(
+                  err,
+                  "Could not generate AI quiz. Please try again."
+                );
+          toast.error(message, { title: "Generation failed" });
+        },
+      }
+    );
   };
 
   return (
@@ -98,332 +114,244 @@ export default function QuizzesScreen() {
     >
       <AppDecor />
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching && !isLoading}
-              onRefresh={() => {
-                void refetch();
-              }}
-              tintColor={colors.accent}
-            />
-          }
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <ScreenHeader
-            onBack={() => router.back()}
-            title="Quizzes"
-            subtitle="Choose a quiz and test what you know."
-            icon="clipboard-list-outline"
-          />
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => router.push("/quizzes/attempts")}
-            style={styles.attemptsButton}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.scrollContent}
           >
-            <MaterialCommunityIcons
-              name="history"
-              size={19}
-              color={colors.accent}
+            <ScreenHeader
+              onBack={() => router.back()}
+              title="AI Quiz Center"
+              subtitle="Generate a private AI quiz and test what you know."
+              icon="creation"
             />
-            <Text style={styles.attemptsButtonText}>My attempts</Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={21}
-              color={colors.textMuted}
-            />
-          </TouchableOpacity>
 
-          <View style={styles.searchBox}>
-            <MaterialCommunityIcons
-              name="magnify"
-              size={19}
-              color={colors.textMuted}
-            />
-            <TextInput
-              value={searchInput}
-              onChangeText={setSearchInput}
-              placeholder="Search quizzes by title or topic"
-              placeholderTextColor={colors.textMuted}
-              style={styles.searchInput}
-              returnKeyType="search"
-            />
-            {searchInput ? (
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => {
-                  setSearchInput("");
-                  setDebouncedSearch("");
-                  setPage(1);
-                }}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <MaterialCommunityIcons
-                  name="close-circle"
-                  size={18}
-                  color={colors.textMuted}
-                />
-              </TouchableOpacity>
-            ) : null}
-          </View>
-
-          {availableSubjects.length > 0 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.subjectRow}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => router.push("/quizzes/attempts")}
+              style={styles.attemptsButton}
             >
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  setSelectedSubject("");
-                  setPage(1);
-                }}
-                style={[
-                  styles.subjectChip,
-                  !selectedSubject && styles.subjectChipSelected,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.subjectChipText,
-                    !selectedSubject && styles.subjectChipTextSelected,
-                  ]}
-                >
-                  All
-                </Text>
-              </TouchableOpacity>
-              {availableSubjects.map((subject) => {
-                const selected = selectedSubject === subject;
-                return (
-                  <TouchableOpacity
-                    key={subject}
-                    activeOpacity={0.8}
-                    onPress={() => handleSelectSubject(subject)}
-                    style={[
-                      styles.subjectChip,
-                      selected && styles.subjectChipSelected,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.subjectChipText,
-                        selected && styles.subjectChipTextSelected,
-                      ]}
-                    >
-                      {subject}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          ) : null}
-
-          {isLoading ? (
-            <View style={styles.stateCard}>
-              <ActivityIndicator size="small" color={colors.accent} />
-              <Text style={styles.stateText}>Loading quizzes...</Text>
-            </View>
-          ) : isError ? (
-            <View style={styles.stateCard}>
               <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={36}
-                color={colors.danger}
+                name="history"
+                size={19}
+                color={colors.accent}
               />
-              <Text style={styles.stateTitle}>Quizzes unavailable</Text>
-              <Text style={styles.stateText}>
-                {getApiErrorMessage(error, "Could not load published quizzes.")}
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => {
-                  void refetch();
-                }}
-                style={styles.stateButton}
-              >
-                <Text style={styles.stateButtonText}>Try again</Text>
-              </TouchableOpacity>
-            </View>
-          ) : quizzes.length === 0 ? (
-            <View style={styles.stateCard}>
+              <Text style={styles.attemptsButtonText}>My attempts</Text>
               <MaterialCommunityIcons
-                name="clipboard-text-outline"
-                size={38}
+                name="chevron-right"
+                size={21}
                 color={colors.textMuted}
               />
-              <Text style={styles.stateTitle}>
-                {hasActiveFilters ? "No matching quizzes" : "No quizzes available"}
-              </Text>
-              <Text style={styles.stateText}>
-                {hasActiveFilters
-                  ? "Try clearing your search or subject filter."
-                  : "Published quizzes will appear here once they are available."}
-              </Text>
-              {hasActiveFilters ? (
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={clearFilters}
-                  style={styles.stateButton}
-                >
-                  <Text style={styles.stateButtonText}>Clear filters</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          ) : (
-            <>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Available quizzes</Text>
-                <Text style={styles.totalText}>
-                  {total} {total === 1 ? "quiz" : "quizzes"}
-                </Text>
-              </View>
+            </TouchableOpacity>
 
-              <View style={styles.quizList}>
-                {quizzes.map((quiz) => {
-                  const subtitle = quiz.topic || quiz.description;
-                  const questionCount = quiz.questions.length;
+            <View style={styles.card}>
+              <Text style={styles.label}>Subject</Text>
+              <View style={styles.chipWrap}>
+                {SUBJECT_PRESETS.map((item) => {
+                  const selected = normalizedSubject === item.value;
                   return (
                     <TouchableOpacity
-                      key={quiz._id}
-                      activeOpacity={0.85}
-                      onPress={() => router.push(`/quizzes/${quiz._id}`)}
-                      style={styles.quizCard}
+                      key={item.value}
+                      activeOpacity={0.8}
+                      disabled={isPending}
+                      onPress={() => handleToggleSubjectChip(item.value)}
+                      style={[styles.chip, selected && styles.chipSelected]}
                     >
-                      <View style={styles.cardTop}>
-                        {quiz.subject ? (
-                          <View style={styles.subjectBadge}>
-                            <Text style={styles.subjectText}>{quiz.subject}</Text>
-                          </View>
-                        ) : (
-                          <View />
-                        )}
-                        <MaterialCommunityIcons
-                          name="arrow-top-right"
-                          size={20}
-                          color={colors.textMuted}
-                        />
-                      </View>
-                      <Text style={styles.quizTitle}>{quiz.title}</Text>
-                      {subtitle ? (
-                        <Text style={styles.quizTopic} numberOfLines={2}>
-                          {subtitle}
-                        </Text>
-                      ) : null}
-                      <View style={styles.cardFooter}>
-                        <View style={styles.stat}>
-                          <MaterialCommunityIcons
-                            name="format-list-numbered"
-                            size={17}
-                            color={colors.textMuted}
-                          />
-                          <Text style={styles.statText}>
-                            {questionCount}{" "}
-                            {questionCount === 1 ? "question" : "questions"}
-                          </Text>
-                        </View>
-                        <View style={styles.stat}>
-                          <MaterialCommunityIcons
-                            name="star-outline"
-                            size={17}
-                            color={colors.textMuted}
-                          />
-                          <Text style={styles.statText}>
-                            {quiz.totalMarks}{" "}
-                            {quiz.totalMarks === 1 ? "mark" : "marks"}
-                          </Text>
-                        </View>
-                        {quiz.durationMinutes > 0 ? (
-                          <View style={styles.stat}>
-                            <MaterialCommunityIcons
-                              name="clock-outline"
-                              size={17}
-                              color={colors.textMuted}
-                            />
-                            <Text style={styles.statText}>
-                              {quiz.durationMinutes} min
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      <View style={styles.viewQuiz}>
-                        <Text style={styles.viewQuizText}>View quiz</Text>
-                        <MaterialCommunityIcons
-                          name="chevron-right"
-                          size={20}
-                          color={colors.accent}
-                        />
-                      </View>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          selected && styles.chipTextSelected,
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <TextInput
+                value={subject}
+                onChangeText={handleSubjectChange}
+                editable={!isPending}
+                placeholder="Or type any subject (e.g. Biology)"
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+                returnKeyType="next"
+              />
+
+              <Text style={[styles.label, styles.sectionSpacing]}>Topic</Text>
+              <TextInput
+                value={topic}
+                onChangeText={handleTopicChange}
+                editable={!isPending}
+                placeholder="e.g. Pakistan Movement, Supply & Demand"
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+                returnKeyType="done"
+              />
+              <Text style={styles.helperText}>
+                Provide a subject, a topic, or both.
+              </Text>
+            </View>
+
+            <View style={styles.card}>
+              <View style={styles.countHeader}>
+                <Text style={styles.label}>Number of questions</Text>
+                <View style={styles.stepper}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    disabled={isPending || questionCount <= 1}
+                    onPress={() => adjustQuestionCount(-1)}
+                    style={[
+                      styles.stepperButton,
+                      (isPending || questionCount <= 1) &&
+                        styles.stepperButtonDisabled,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="minus"
+                      size={18}
+                      color={
+                        isPending || questionCount <= 1
+                          ? colors.textMuted
+                          : colors.textPrimary
+                      }
+                    />
+                  </TouchableOpacity>
+                  <Text style={styles.stepperValue}>{questionCount}</Text>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    disabled={isPending || questionCount >= 20}
+                    onPress={() => adjustQuestionCount(1)}
+                    style={[
+                      styles.stepperButton,
+                      (isPending || questionCount >= 20) &&
+                        styles.stepperButtonDisabled,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="plus"
+                      size={18}
+                      color={
+                        isPending || questionCount >= 20
+                          ? colors.textMuted
+                          : colors.textPrimary
+                      }
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={styles.chipWrap}>
+                {QUESTION_COUNT_PRESETS.map((count) => {
+                  const selected = questionCount === count;
+                  return (
+                    <TouchableOpacity
+                      key={count}
+                      activeOpacity={0.8}
+                      disabled={isPending}
+                      onPress={() => setQuestionCount(count)}
+                      style={[
+                        styles.chip,
+                        styles.countChip,
+                        selected && styles.chipSelected,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          selected && styles.chipTextSelected,
+                        ]}
+                      >
+                        {count}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
 
-              {totalPages > 1 ? (
-                <View style={styles.paginationRow}>
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    disabled={page <= 1}
-                    onPress={() => setPage((prev) => Math.max(1, prev - 1))}
-                    style={[
-                      styles.pageButton,
-                      page <= 1 && styles.pageButtonDisabled,
-                    ]}
-                  >
-                    <MaterialCommunityIcons
-                      name="chevron-left"
-                      size={18}
-                      color={page <= 1 ? colors.textMuted : colors.textPrimary}
-                    />
-                    <Text
+              <Text style={[styles.label, styles.sectionSpacing]}>
+                Difficulty
+              </Text>
+              <View style={styles.difficultyRow}>
+                {DIFFICULTY_OPTIONS.map((option) => {
+                  const selected = difficulty === option.value;
+                  return (
+                    <TouchableOpacity
+                      key={option.value}
+                      activeOpacity={0.8}
+                      disabled={isPending}
+                      onPress={() => setDifficulty(option.value)}
                       style={[
-                        styles.pageButtonText,
-                        page <= 1 && styles.pageButtonTextDisabled,
+                        styles.difficultyChip,
+                        selected && styles.chipSelected,
                       ]}
                     >
-                      Previous
-                    </Text>
-                  </TouchableOpacity>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          selected && styles.chipTextSelected,
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
 
-                  <Text style={styles.pageInfo}>
-                    Page {page} of {totalPages}
+            <View style={styles.infoNotice}>
+              <MaterialCommunityIcons
+                name="lock-outline"
+                size={18}
+                color={colors.accent}
+              />
+              <Text style={styles.infoNoticeText}>
+                Generated quizzes are saved privately to your account, and
+                correct answers stay hidden until you submit your attempt.
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              disabled={!canSubmit}
+              onPress={handleSubmit}
+              style={[
+                styles.primaryButton,
+                !canSubmit && styles.primaryButtonDisabled,
+              ]}
+            >
+              {isPending ? (
+                <>
+                  <ActivityIndicator size="small" color={colors.buttonText} />
+                  <Text style={styles.primaryButtonText}>
+                    Generating quiz...
                   </Text>
+                </>
+              ) : (
+                <>
+                  <MaterialCommunityIcons
+                    name="creation"
+                    size={20}
+                    color={colors.buttonText}
+                  />
+                  <Text style={styles.primaryButtonText}>Generate quiz</Text>
+                </>
+              )}
+            </TouchableOpacity>
 
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    disabled={page >= totalPages}
-                    onPress={() =>
-                      setPage((prev) => Math.min(totalPages, prev + 1))
-                    }
-                    style={[
-                      styles.pageButton,
-                      page >= totalPages && styles.pageButtonDisabled,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.pageButtonText,
-                        page >= totalPages && styles.pageButtonTextDisabled,
-                      ]}
-                    >
-                      Next
-                    </Text>
-                    <MaterialCommunityIcons
-                      name="chevron-right"
-                      size={18}
-                      color={
-                        page >= totalPages ? colors.textMuted : colors.textPrimary
-                      }
-                    />
-                  </TouchableOpacity>
-                </View>
-              ) : null}
-            </>
-          )}
-        </ScrollView>
+            {isPending ? (
+              <Text style={styles.loadingHint}>
+                AI generation may take up to a minute.
+              </Text>
+            ) : null}
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </LinearGradient>
   );
@@ -454,201 +382,154 @@ const makeStyles = (colors) =>
       fontSize: 13,
       fontWeight: "700",
     },
-    searchBox: {
-      minHeight: 46,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 9,
-      paddingHorizontal: 13,
+    card: {
+      padding: 16,
       marginBottom: 14,
-      borderRadius: 13,
-      backgroundColor: colors.inputBackground,
-      borderWidth: 1,
-      borderColor: colors.inputBorder,
-    },
-    searchInput: {
-      flex: 1,
-      color: colors.textPrimary,
-      fontSize: 13,
-      paddingVertical: 8,
-    },
-    subjectRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      paddingBottom: 16,
-    },
-    subjectChip: {
-      paddingHorizontal: 13,
-      paddingVertical: 7,
-      borderRadius: 999,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-    },
-    subjectChipSelected: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentBorder,
-    },
-    subjectChipText: {
-      color: colors.textSecondary,
-      fontSize: 12,
-      fontWeight: "700",
-    },
-    subjectChipTextSelected: {
-      color: colors.accent,
-    },
-    sectionHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginBottom: 12,
-    },
-    sectionTitle: {
-      color: colors.textPrimary,
-      fontSize: 18,
-      fontWeight: "800",
-    },
-    totalText: {
-      color: colors.textMuted,
-      fontSize: 12,
-      fontWeight: "700",
-    },
-    quizList: {
-      gap: 14,
-    },
-    quizCard: {
-      padding: 17,
-      borderRadius: 20,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-    },
-    cardTop: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    subjectBadge: {
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 999,
-      backgroundColor: colors.accentSoft,
-    },
-    subjectText: {
-      color: colors.accent,
-      fontSize: 11,
-      fontWeight: "800",
-    },
-    quizTitle: {
-      color: colors.textPrimary,
-      fontSize: 18,
-      fontWeight: "800",
-      marginTop: 14,
-    },
-    quizTopic: {
-      color: colors.textSecondary,
-      fontSize: 13,
-      lineHeight: 18,
-      marginTop: 4,
-    },
-    cardFooter: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 16,
-      marginTop: 17,
-    },
-    stat: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-    },
-    statText: {
-      color: colors.textMuted,
-      fontSize: 12,
-      fontWeight: "600",
-    },
-    viewQuiz: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginTop: 16,
-      paddingTop: 12,
-      borderTopWidth: 1,
-      borderTopColor: colors.cardBorder,
-    },
-    viewQuizText: {
-      color: colors.accent,
-      fontSize: 13,
-      fontWeight: "800",
-    },
-    stateCard: {
-      alignItems: "center",
-      padding: 24,
-      marginTop: 6,
       borderRadius: 18,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
-    stateTitle: {
+    label: {
       color: colors.textPrimary,
-      fontSize: 17,
-      fontWeight: "800",
-      textAlign: "center",
-      marginTop: 11,
-    },
-    stateText: {
-      color: colors.textSecondary,
-      fontSize: 13,
-      lineHeight: 19,
-      textAlign: "center",
-      marginTop: 8,
-    },
-    stateButton: {
-      marginTop: 16,
-      paddingHorizontal: 18,
-      paddingVertical: 10,
-      borderRadius: 12,
-      backgroundColor: colors.accent,
-    },
-    stateButtonText: {
-      color: "#FFFFFF",
       fontSize: 13,
       fontWeight: "800",
+      marginBottom: 10,
     },
-    paginationRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
+    sectionSpacing: {
       marginTop: 18,
-      gap: 10,
     },
-    pageButton: {
-      minHeight: 40,
+    chipWrap: {
       flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 12,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 12,
+    },
+    chip: {
+      paddingHorizontal: 13,
+      paddingVertical: 8,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
-    pageButtonDisabled: {
-      opacity: 0.5,
+    countChip: {
+      minWidth: 46,
+      alignItems: "center",
     },
-    pageButtonText: {
-      color: colors.textPrimary,
-      fontSize: 12,
-      fontWeight: "700",
+    chipSelected: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
     },
-    pageButtonTextDisabled: {
-      color: colors.textMuted,
-    },
-    pageInfo: {
+    chipText: {
       color: colors.textSecondary,
       fontSize: 12,
       fontWeight: "700",
+    },
+    chipTextSelected: {
+      color: colors.accent,
+    },
+    input: {
+      minHeight: 46,
+      paddingHorizontal: 13,
+      paddingVertical: 10,
+      borderRadius: 13,
+      backgroundColor: colors.inputBackground,
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
+      color: colors.textPrimary,
+      fontSize: 13,
+    },
+    helperText: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      marginTop: 8,
+    },
+    countHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 12,
+    },
+    stepper: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    stepperButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    stepperButtonDisabled: {
+      opacity: 0.45,
+    },
+    stepperValue: {
+      minWidth: 26,
+      textAlign: "center",
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: "800",
+    },
+    difficultyRow: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    difficultyChip: {
+      flex: 1,
+      minHeight: 42,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 12,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    infoNotice: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 9,
+      padding: 13,
+      marginBottom: 18,
+      borderRadius: 14,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    infoNoticeText: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 17,
+      fontWeight: "600",
+    },
+    primaryButton: {
+      minHeight: 52,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 9,
+      paddingHorizontal: 18,
+      borderRadius: 15,
+      backgroundColor: colors.accent,
+    },
+    primaryButtonDisabled: {
+      opacity: 0.55,
+    },
+    primaryButtonText: {
+      color: colors.buttonText,
+      fontSize: 15,
+      fontWeight: "800",
+    },
+    loadingHint: {
+      color: colors.textMuted,
+      fontSize: 12,
+      textAlign: "center",
+      marginTop: 10,
     },
   });

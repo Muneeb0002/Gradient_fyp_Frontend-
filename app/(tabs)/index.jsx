@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   Platform,
   ScrollView,
@@ -24,11 +24,7 @@ import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 export default function HomeTab() {
   const router = useRouter();
-  const params = useLocalSearchParams();
-  const authMessage = params?.authMessage;
   const [displayName, setDisplayName] = useState("Student");
-  const [dismissedMsg, setDismissedMsg] = useState(null);
-  const showBanner = Boolean(authMessage) && dismissedMsg !== authMessage;
   const { exitVisible, setExitVisible, confirmExit } = useExitOnBack(true);
 
   const colors = useThemeStore((s) => s.colors);
@@ -51,12 +47,6 @@ export default function HomeTab() {
     }, [])
   );
 
-  useEffect(() => {
-    if (!authMessage) return;
-    const t = setTimeout(() => setDismissedMsg(authMessage), 2600);
-    return () => clearTimeout(t);
-  }, [authMessage]);
-
   return (
     <LinearGradient
       colors={[colors.backgroundStart, colors.backgroundMiddle, colors.backgroundEnd]}
@@ -65,6 +55,7 @@ export default function HomeTab() {
       <AppDecor />
       <ThemedConfirmModal
         visible={exitVisible}
+        icon="exit-to-app"
         title="Exit app?"
         message="Do you want to leave GRADIANT? You will stay signed in until you tap Logout in Settings."
         cancelLabel="Stay"
@@ -77,13 +68,6 @@ export default function HomeTab() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scroll}
         >
-          {/* Welcome Banner after login */}
-          {showBanner ? (
-            <View style={styles.banner}>
-              <Text style={styles.bannerText}>{authMessage}</Text>
-            </View>
-          ) : null}
-
           {/* Top Row: greeting + notification bell */}
           <View style={styles.topRow}>
             <View style={styles.greetingWrap}>
@@ -133,52 +117,96 @@ export default function HomeTab() {
             </View>
           </View>
 
-          {/* Quick Action Cards */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => router.push("/quizzes")}
-            style={[styles.actionCard, { marginBottom: 12 }]}
-          >
-            <View style={styles.actionIconCircle}>
-              <MaterialCommunityIcons
-                name="clipboard-check-outline"
-                size={23}
-                color={colors.accent}
-              />
-            </View>
-            <View style={styles.actionCopy}>
-              <Text style={styles.actionTitle}>Quiz Center</Text>
-              <Text style={styles.actionSubtitle}>Practice with subject quizzes</Text>
-            </View>
+          {/* Practice & AI Tools */}
+          <View style={styles.sectionHeader}>
             <MaterialCommunityIcons
-              name="chevron-right"
-              size={22}
-              color={colors.textMuted}
+              name="lightning-bolt-outline"
+              size={20}
+              color={colors.accent}
             />
-          </TouchableOpacity>
+            <Text style={styles.sectionTitle}>Practice & AI Tools</Text>
+          </View>
+          <View style={styles.practiceRow}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => router.push("/quizzes")}
+              style={styles.practiceCardWrap}
+            >
+              <View style={styles.practiceCard}>
+                <View style={styles.practiceTopBar} />
+                <View style={styles.practiceBody}>
+                  <View>
+                    <View style={styles.practiceCardTop}>
+                      <View style={styles.practiceIconBox}>
+                        <MaterialCommunityIcons
+                          name="clipboard-check-outline"
+                          size={22}
+                          color={colors.accent}
+                        />
+                      </View>
+                      <View style={styles.practicePill}>
+                        <Text style={styles.practicePillText}>AI + MCQs</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.practiceTitle} numberOfLines={1}>
+                      Quiz Center
+                    </Text>
+                    <Text style={styles.practiceSubtitle} numberOfLines={2}>
+                      Generate & practice subject quizzes
+                    </Text>
+                  </View>
+                  <View style={styles.practiceFooter}>
+                    <Text style={styles.practiceCta}>Open quizzes</Text>
+                    <MaterialCommunityIcons
+                      name="arrow-right"
+                      size={16}
+                      color={colors.accent}
+                    />
+                  </View>
+                </View>
+              </View>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => router.push("/issues")}
-            style={[styles.actionCard, { marginBottom: 22 }]}
-          >
-            <View style={styles.actionIconCircle}>
-              <MaterialCommunityIcons
-                name="lifebuoy"
-                size={23}
-                color={colors.accent}
-              />
-            </View>
-            <View style={styles.actionCopy}>
-              <Text style={styles.actionTitle}>Support & Issues</Text>
-              <Text style={styles.actionSubtitle}>Report and track an issue</Text>
-            </View>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={22}
-              color={colors.textMuted}
-            />
-          </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => router.push("/assessments")}
+              style={styles.practiceCardWrap}
+            >
+              <View style={styles.practiceCard}>
+                <View style={styles.practiceTopBar} />
+                <View style={styles.practiceBody}>
+                  <View>
+                    <View style={styles.practiceCardTop}>
+                      <View style={styles.practiceIconBox}>
+                        <MaterialCommunityIcons
+                          name="file-check-outline"
+                          size={22}
+                          color={colors.accent}
+                        />
+                      </View>
+                      <View style={styles.practicePill}>
+                        <Text style={styles.practicePillText}>OCR + AI</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.practiceTitle} numberOfLines={1}>
+                      Assessment
+                    </Text>
+                    <Text style={styles.practiceSubtitle} numberOfLines={2}>
+                      Scan or write answers for marking
+                    </Text>
+                  </View>
+                  <View style={styles.practiceFooter}>
+                    <Text style={styles.practiceCta}>Evaluate now</Text>
+                    <MaterialCommunityIcons
+                      name="arrow-right"
+                      size={16}
+                      color={colors.accent}
+                    />
+                  </View>
+                </View>
+              </View>
+            </TouchableOpacity>
+          </View>
 
           {/* Your subjects */}
           <View style={styles.sectionHeader}>
@@ -244,15 +272,6 @@ export default function HomeTab() {
 const makeStyles = (colors) =>
   StyleSheet.create({
     scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 110 },
-    banner: {
-      marginBottom: 16,
-      padding: 14,
-      borderRadius: 18,
-      backgroundColor: colors.accentSoft,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
-    },
-    bannerText: { color: colors.accent, fontWeight: "800" },
     topRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -380,46 +399,99 @@ const makeStyles = (colors) =>
       color: colors.textMuted,
       fontSize: 12.5,
     },
-    actionCard: {
+    practiceRow: {
       flexDirection: "row",
-      alignItems: "center",
-      paddingVertical: 14,
-      paddingHorizontal: 16,
+      gap: 12,
+      marginBottom: 22,
+    },
+    practiceCardWrap: {
+      flex: 1,
+      borderRadius: 20,
+      backgroundColor: colors.surface,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.1,
+          shadowRadius: 12,
+        },
+        android: { elevation: 3 },
+      }),
+    },
+    practiceCard: {
+      flex: 1,
       borderRadius: 20,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
-      ...Platform.select({
-        ios: {
-          shadowColor: colors.primary,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.08,
-          shadowRadius: 8,
-        },
-        android: { elevation: 2 },
-      }),
+      overflow: "hidden",
+      minHeight: 164,
     },
-    actionIconCircle: {
-      width: 46,
-      height: 46,
-      borderRadius: 23,
+    practiceTopBar: {
+      height: 3,
+      width: "100%",
+      backgroundColor: colors.accent,
+    },
+    practiceBody: {
+      flex: 1,
+      justifyContent: "space-between",
+      padding: 15,
+    },
+    practiceCardTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 6,
+      marginBottom: 14,
+    },
+    practiceIconBox: {
+      width: 42,
+      height: 42,
+      borderRadius: 13,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
     },
-    actionCopy: {
-      flex: 1,
-      marginLeft: 12,
+    practicePill: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
     },
-    actionTitle: {
+    practicePillText: {
+      color: colors.accent,
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 0.2,
+    },
+    practiceTitle: {
       color: colors.textPrimary,
-      fontSize: 14.5,
+      fontSize: 15,
       fontWeight: "800",
     },
-    actionSubtitle: {
-      color: colors.textMuted,
+    practiceSubtitle: {
+      color: colors.textSecondary,
       fontSize: 12,
-      marginTop: 3,
+      lineHeight: 17,
+      marginTop: 4,
+    },
+    practiceFooter: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 14,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.cardBorder,
+    },
+    practiceCta: {
+      color: colors.accent,
+      fontSize: 12,
+      fontWeight: "800",
     },
     sectionHeader: {
       flexDirection: "row",

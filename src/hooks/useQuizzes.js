@@ -1,43 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchMyQuizAttempts,
-  fetchPublishedQuizzes,
   fetchQuizAttemptById,
   fetchQuizById,
+  generateAiQuiz,
   submitQuizAttempt,
 } from "../quizzes.api.js";
 
 export const QUIZZES_QUERY_KEYS = {
   all: ["quizzes"],
-  list: (filters) => ["quizzes", "list", filters],
   detail: (quizId) => ["quizzes", "detail", quizId],
   attempts: ["quiz-attempts"],
   myAttempts: (params) => ["quiz-attempts", "my", params],
   attemptDetail: (attemptId) => ["quiz-attempts", "detail", attemptId],
 };
-
-/**
- * Fetch paginated published quizzes with optional subject and search filters.
- */
-export function usePublishedQuizzes(
-  { page = 1, limit = 20, subject = "", search = "" } = {},
-  options = {}
-) {
-  const cleanFilters = {
-    page,
-    limit,
-    subject: typeof subject === "string" ? subject.trim() : "",
-    search: typeof search === "string" ? search.trim() : "",
-  };
-
-  return useQuery({
-    queryKey: QUIZZES_QUERY_KEYS.list(cleanFilters),
-    queryFn: () => fetchPublishedQuizzes(cleanFilters),
-    staleTime: 30 * 1000,
-    refetchOnWindowFocus: false,
-    ...options,
-  });
-}
 
 /**
  * Fetch a single published quiz by ID.
@@ -101,6 +77,29 @@ export function useQuizAttemptDetail(attemptId, options = {}) {
     staleTime: 60 * 1000,
     refetchOnWindowFocus: false,
     ...options,
+  });
+}
+
+/**
+ * Generate a private AI quiz and update cached quiz queries on success.
+ */
+export function useGenerateAiQuiz() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: generateAiQuiz,
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: QUIZZES_QUERY_KEYS.all });
+      if (res?.data?._id) {
+        queryClient.setQueryData(
+          QUIZZES_QUERY_KEYS.detail(res.data._id),
+          res.data
+        );
+      }
+    },
+    onError: () => {
+      /* Handled in screen — avoid Expo red error overlay */
+    },
   });
 }
 

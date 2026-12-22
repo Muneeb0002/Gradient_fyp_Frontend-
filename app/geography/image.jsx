@@ -4,7 +4,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -20,10 +19,10 @@ import PrimaryButton from "../../components/auth/PrimaryButton";
 import AppDecor from "../../components/shared/AppDecor";
 import AppLoader from "../../components/shared/AppLoader";
 import ScreenHeader from "../../components/shared/ScreenHeader";
-import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
 import { openSubjectResult } from "../../lib/subjectNavigation";
 import { useGeographyAnalyzeImage } from "../../src/hooks/useGeographyAnalyzeImage.js";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 const MAX_IMAGES = 1;
 
@@ -32,17 +31,20 @@ export default function GeographyImageScreen() {
   const colors = useThemeStore((s) => s.colors);
   const styles = useThemedStyles(makeStyles);
   const [images, setImages] = useState([]);
-  const [dialog, setDialog] = useState(null);
   const [showGuidelines, setShowGuidelines] = useState(true);
 
   const pickImage = async () => {
     if (images.length >= MAX_IMAGES) {
-      Alert.alert("Limit reached", `You can add up to ${MAX_IMAGES} images.`);
+      toast.error(`You can add up to ${MAX_IMAGES} images.`, {
+        title: "Limit reached",
+      });
       return;
     }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert("Permission required!", "Please allow media access to upload images.");
+      toast.error("Please allow media access to upload images.", {
+        title: "Permission required!",
+      });
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -62,7 +64,7 @@ export default function GeographyImageScreen() {
 
   const handleGenerate = () => {
     if (images.length === 0) {
-      setDialog({ title: "Image required", message: "Please upload an image." });
+      toast.error("Please upload an image.", { title: "Image required" });
       return;
     }
 
@@ -98,11 +100,11 @@ export default function GeographyImageScreen() {
             },
           });
         } else {
-          setDialog({ title: "Note", message: "Image is not geography-related." });
+          toast.info("Image is not geography-related.", { title: "Note" });
         }
       },
       onError: (err) => {
-        setDialog({ title: "Error", message: err.message || "Network Error" });
+        toast.error(err.message || "Network Error", { title: "Error" });
       },
     });
   };
@@ -114,12 +116,6 @@ export default function GeographyImageScreen() {
     >
       <AppDecor />
       <SafeAreaView style={styles.safe}>
-        <ThemedMessageModal
-          visible={!!dialog}
-          title={dialog?.title}
-          message={dialog?.message ?? ""}
-          onClose={() => setDialog(null)}
-        />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.flex}

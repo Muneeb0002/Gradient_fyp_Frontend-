@@ -19,6 +19,7 @@ import AppDecor from "../../components/shared/AppDecor";
 import AppLoader from "../../components/shared/AppLoader";
 import { useForgotPassword } from "../../src/hooks/useForgotPassword.js";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -27,7 +28,6 @@ export default function ForgotPasswordScreen() {
   const styles = useThemedStyles(makeStyles);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
-  const [serverError, setServerError] = useState("");
   const [isFocused, setIsFocused] = useState(false);
 
   const { mutate, isPending } = useForgotPassword();
@@ -43,7 +43,6 @@ export default function ForgotPasswordScreen() {
   const handleSendOTP = () => {
     if (isPending) return;
 
-    setServerError("");
     setEmailError("");
 
     if (!email) {
@@ -59,13 +58,14 @@ export default function ForgotPasswordScreen() {
 
     mutate(email, {
       onSuccess: () => {
+        toast.success("OTP sent to your email.");
         router.push({
           pathname: "auth/verify-otp",
           params: { email: email },
         });
       },
       onError: (err) => {
-        setServerError(err.response?.data?.message || "Something went wrong");
+        toast.error(err.response?.data?.message || "Something went wrong.");
       },
     });
   };
@@ -138,7 +138,6 @@ export default function ForgotPasswordScreen() {
                     onChangeText={(text) => {
                       setEmail(text);
                       setEmailError("");
-                      if (serverError) setServerError("");
                     }}
                     onFocus={() => setIsFocused(true)}
                     onBlur={() => setIsFocused(false)}
@@ -155,12 +154,6 @@ export default function ForgotPasswordScreen() {
                   <Text style={styles.fieldError}>{emailError}</Text>
                 ) : null}
               </View>
-
-              {serverError ? (
-                <View style={styles.serverErrorBox}>
-                  <Text style={styles.serverErrorText}>{serverError}</Text>
-                </View>
-              ) : null}
 
               <TouchableOpacity
                 activeOpacity={0.86}

@@ -17,18 +17,6 @@ export const removeFcmToken = async () => {
 };
 
 /**
- * Send a broadcast push notification to all registered devices from admin portals.
- */
-export const sendBroadcastNotification = async ({ title, body, data }) => {
-  const payload = { title, body };
-  if (data && typeof data === "object" && Object.keys(data).length > 0) {
-    payload.data = data;
-  }
-  const response = await api.post("/admin/broadcast-notification", payload);
-  return response.data;
-};
-
-/**
  * Fetch the authenticated user's notification inbox and unread count.
  */
 export const fetchUserNotifications = async ({ page = 1, limit = 50 } = {}) => {

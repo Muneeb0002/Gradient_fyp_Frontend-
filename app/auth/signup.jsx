@@ -24,6 +24,7 @@ import { useGoogleSignInFlow } from "../../src/hooks/useGoogleSignInFlow.js";
 import { useScrollFieldIntoView } from "../../src/hooks/useScrollFieldIntoView.js";
 import { useSignup } from "../../src/hooks/useSignup.js";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 const TERMS_SECTIONS = [
   {
@@ -97,7 +98,6 @@ export default function SignUpScreen() {
     terms: "",
   });
 
-  const [serverError, setServerError] = useState("");
   const [passwordHidden, setPasswordHidden] = useState(true);
   const [focusedField, setFocusedField] = useState(null);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
@@ -125,7 +125,6 @@ export default function SignUpScreen() {
   const handleSignup = () => {
     if (isPending || isGooglePending) return;
     const { firstName, lastName, email, password } = formData;
-    setServerError("");
 
     const nextErrors = {
       firstName: "",
@@ -180,6 +179,7 @@ export default function SignUpScreen() {
     mutate(formData, {
       onSuccess: () => {
         setPendingSignup({ ...formData });
+        toast.success("Verification code sent to your email.");
         router.push({
           pathname: "/auth/signup-otp",
           params: { email: formData.email },
@@ -191,7 +191,7 @@ export default function SignUpScreen() {
           (err.code === "ECONNABORTED"
             ? "Connection timed out. Check your server connection."
             : err.message || "Something went wrong. Please try again.");
-        setServerError(msg);
+        toast.error(msg, { title: "Signup failed" });
       },
     });
   };
@@ -531,12 +531,6 @@ export default function SignUpScreen() {
                 ) : null}
               </View>
 
-              {serverError ? (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>{serverError}</Text>
-                </View>
-              ) : null}
-
               <TouchableOpacity
                 activeOpacity={0.86}
                 onPress={handleSignup}
@@ -566,9 +560,9 @@ export default function SignUpScreen() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => {
-                  setServerError("");
                   void startGoogleSignIn({
-                    onError: (msg) => setServerError(msg),
+                    onError: (msg) =>
+                      toast.error(msg, { title: "Google sign-in failed" }),
                   });
                 }}
                 disabled={isBusy}

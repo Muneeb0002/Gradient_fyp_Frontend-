@@ -4,7 +4,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -22,10 +21,10 @@ import AppLoader from "../../components/shared/AppLoader";
 import QuestionInput from "../../components/shared/QuestionInput";
 import ScreenHeader from "../../components/shared/ScreenHeader";
 import SectionCard from "../../components/shared/SectionCard";
-import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
 import { openSubjectResult } from "../../lib/subjectNavigation";
 import { useGeographyTheoryData } from "../../src/hooks/useGeographyTheoryData.js";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 const MAX_IMAGES = 1;
 
@@ -36,19 +35,22 @@ export default function GeographyTheoryScreen() {
   const [marks, setMarks] = useState(null);
   const [images, setImages] = useState([]);
   const [question, setQuestion] = useState("");
-  const [dialog, setDialog] = useState(null);
   const [showGuidelines, setShowGuidelines] = useState(true);
 
   const { mutate, isPending } = useGeographyTheoryData();
 
   const pickImage = async () => {
     if (images.length >= MAX_IMAGES) {
-      Alert.alert("Limit reached", `You can add up to ${MAX_IMAGES} images.`);
+      toast.error(`You can add up to ${MAX_IMAGES} images.`, {
+        title: "Limit reached",
+      });
       return;
     }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert("Permission required!", "Please allow media access to upload images.");
+      toast.error("Please allow media access to upload images.", {
+        title: "Permission required!",
+      });
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -66,11 +68,11 @@ export default function GeographyTheoryScreen() {
 
   const handleGenerate = async () => {
     if (!marks) {
-      setDialog({ title: "Select marks", message: "Please select marks (1 to 6)." });
+      toast.error("Please select marks (1 to 6).", { title: "Select marks" });
       return;
     }
     if (!question.trim()) {
-      setDialog({ title: "Question required", message: "Please enter a question." });
+      toast.error("Please enter a question.", { title: "Question required" });
       return;
     }
 
@@ -97,15 +99,12 @@ export default function GeographyTheoryScreen() {
             },
           });
         } else {
-          Alert.alert("Error", "Answer field missing in response");
+          toast.error("Answer field missing in response", { title: "Error" });
         }
       },
       onError: (err) => {
         console.error("Mutation Error:", err);
-        setDialog({
-          title: "Error",
-          message: err.message || "Something went wrong",
-        });
+        toast.error(err.message || "Something went wrong", { title: "Error" });
       },
     });
   };
@@ -117,12 +116,6 @@ export default function GeographyTheoryScreen() {
     >
       <AppDecor />
       <SafeAreaView style={styles.safe}>
-        <ThemedMessageModal
-          visible={!!dialog}
-          title={dialog?.title}
-          message={dialog?.message ?? ""}
-          onClose={() => setDialog(null)}
-        />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.flex}

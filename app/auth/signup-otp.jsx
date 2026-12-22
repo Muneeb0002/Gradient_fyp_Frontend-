@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -21,6 +20,7 @@ import { clearPendingSignup, getPendingSignup } from "../../lib/pendingSignup";
 import { saveProfile } from "../../lib/storage";
 import { useVerifyOtp } from "../../src/hooks/useVerifyOtp.js";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 export default function SignupOtpScreen() {
   const router = useRouter();
@@ -33,7 +33,6 @@ export default function SignupOtpScreen() {
 
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState("");
-  const [serverError, setServerError] = useState("");
 
   useEffect(() => {
     const pending = getPendingSignup();
@@ -43,7 +42,6 @@ export default function SignupOtpScreen() {
   }, [router]);
 
   const handleVerifyAndCreate = () => {
-    setServerError("");
     setOtpError("");
 
     const pending = getPendingSignup();
@@ -73,6 +71,7 @@ export default function SignupOtpScreen() {
 
           await saveProfile({ displayName: fullName, email: data.user.email });
           clearPendingSignup();
+          toast.success(`Welcome ${data.user.firstName}!`);
 
           router.replace({
             pathname: "/onboarding",
@@ -81,14 +80,14 @@ export default function SignupOtpScreen() {
         },
         onError: (err) => {
           const errorMsg = err.response?.data?.message || "Invalid OTP. Please try again.";
-          setServerError(errorMsg);
+          toast.error(errorMsg, { title: "Verification failed" });
         },
       }
     );
   };
 
   const handleResend = () => {
-    Alert.alert("Resend code", "OTP resent to your email.");
+    toast.info("OTP resent to your email.", { title: "Resend code" });
   };
 
   const handleBack = () => {
@@ -144,10 +143,6 @@ export default function SignupOtpScreen() {
                 error={otpError}
                 editable={!isPending}
               />
-
-              {serverError ? (
-                <Text style={styles.serverError}>{serverError}</Text>
-              ) : null}
 
               <PrimaryButton
                 title={isPending ? "Verifying..." : "Verify & create account"}

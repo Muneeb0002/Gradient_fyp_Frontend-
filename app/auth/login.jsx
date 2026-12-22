@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -19,16 +19,15 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import AppDecor from "../../components/shared/AppDecor";
-import ThemedMessageModal from "../../components/shared/ThemedMessageModal";
 import { getApiErrorMessage } from "../../lib/apiErrors";
 import {
   navigateAfterLogin,
   persistPortalLogin,
 } from "../../lib/completePortalLogin";
-import { matchPortalLogin } from "../../lib/portalAuth";
 import { useGoogleSignInFlow } from "../../src/hooks/useGoogleSignInFlow.js";
 import { useLogin } from "../../src/hooks/useLogin.js";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+import { toast } from "../../src/store/useToastStore";
 
 function GoogleLogoIcon({ size = 20 }) {
   return (
@@ -68,22 +67,20 @@ export default function LoginScreen() {
   const { mutate, isPending } = useLogin();
   const { isGooglePending, startGoogleSignIn } = useGoogleSignInFlow();
   const [errors, setErrors] = useState({ email: "", password: "" });
-  const [serverError, setServerError] = useState("");
-  const [errorModal, setErrorModal] = useState(null);
   const [passwordHidden, setPasswordHidden] = useState(true);
   const [focusedField, setFocusedField] = useState(null);
   const isBusy = isPending || isGooglePending;
 
+  useEffect(() => {
+    if (authMessage) {
+      toast.success(String(authMessage));
+    }
+  }, [authMessage]);
+
   const handleGoogleLogin = () => {
-    setServerError("");
-    setErrorModal(null);
     void startGoogleSignIn({
       onError: (errorMsg) => {
-        setServerError(errorMsg);
-        setErrorModal({
-          title: "Google sign-in failed",
-          message: errorMsg,
-        });
+        toast.error(errorMsg, { title: "Google sign-in failed" });
       },
     });
   };
@@ -91,9 +88,6 @@ export default function LoginScreen() {
   const handleLogin = () => {
     if (isPending || isGooglePending) return;
     const { email, password } = formData;
-
-    setServerError("");
-    setErrorModal(null);
 
     const nextErrors = { email: "", password: "" };
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -117,18 +111,6 @@ export default function LoginScreen() {
     const trimmedEmail = formData.email.trim();
     const trimmedPassword = formData.password;
 
-    const localSession = matchPortalLogin(trimmedEmail, trimmedPassword);
-    if (localSession) {
-      persistPortalLogin(localSession, trimmedEmail).then((role) => {
-        const name =
-          localSession.user?.firstName ||
-          localSession.user?.displayName?.split?.(" ")?.[0] ||
-          "User";
-        navigateAfterLogin(router, role, name);
-      });
-      return;
-    }
-
     mutate(
       {
         email: trimmedEmail,
@@ -145,11 +127,7 @@ export default function LoginScreen() {
         },
         onError: (err) => {
           const errorMsg = getApiErrorMessage(err, "Login failed. Please try again.");
-          setServerError(errorMsg);
-          setErrorModal({
-            title: "Login failed",
-            message: errorMsg,
-          });
+          toast.error(errorMsg, { title: "Login failed" });
         },
       }
     );
@@ -165,13 +143,6 @@ export default function LoginScreen() {
       style={{ flex: 1 }}
     >
       <AppDecor />
-      <ThemedMessageModal
-        visible={!!errorModal}
-        title={errorModal?.title ?? "Login failed"}
-        message={errorModal?.message ?? ""}
-        onClose={() => setErrorModal(null)}
-        confirmLabel="OK"
-      />
       <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom", "left", "right"]}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -192,12 +163,6 @@ export default function LoginScreen() {
 
               <Text style={styles.subtitle}>Login to your account</Text>
             </View>
-
-            {authMessage ? (
-              <View style={styles.banner}>
-                <Text style={styles.bannerText}>{authMessage}</Text>
-              </View>
-            ) : null}
 
             <View style={styles.formSection}>
               <View style={styles.fieldGroup}>
@@ -298,12 +263,6 @@ export default function LoginScreen() {
                 <Text style={styles.forgotText}>Forgot Password?</Text>
               </Pressable>
 
-              {serverError ? (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>{serverError}</Text>
-                </View>
-              ) : null}
-
               <TouchableOpacity
                 activeOpacity={0.86}
                 onPress={handleLogin}
@@ -392,18 +351,6 @@ const makeStyles = (colors) =>
       color: colors.textSecondary,
       marginTop: 6,
     },
-    banner: {
-      backgroundColor: colors.accentSoft,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
-      padding: 16,
-      borderRadius: 20,
-      marginBottom: 18,
-    },
-    bannerText: {
-      color: colors.accent,
-      fontWeight: "800",
-    },
     formSection: {
       width: "100%",
     },
@@ -451,19 +398,6 @@ const makeStyles = (colors) =>
       color: colors.textSecondary,
       fontSize: 14,
       fontWeight: "600",
-    },
-    errorBox: {
-      marginBottom: 14,
-      padding: 12,
-      borderRadius: 12,
-      backgroundColor: colors.dangerSoft,
-      borderWidth: 1,
-      borderColor: colors.dangerBorder,
-    },
-    errorText: {
-      color: colors.danger,
-      fontWeight: "700",
-      lineHeight: 20,
     },
     loginOuter: {
       borderRadius: 999,
