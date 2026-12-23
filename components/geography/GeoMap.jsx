@@ -89,6 +89,7 @@ const makeStyles = (colors) =>
       marginBottom: 8,
     },
     mapWrap: {
+      height: 280,
       borderRadius: 10,
       overflow: "hidden",
     },
