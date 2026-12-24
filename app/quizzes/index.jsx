@@ -22,21 +22,41 @@ import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 import { toast } from "../../src/store/useToastStore";
 
 const SUBJECT_PRESETS = [
-  { value: "history", label: "History" },
-  { value: "geography", label: "Geography" },
-  { value: "economics", label: "Economics" },
-  { value: "math", label: "Math" },
-  { value: "physics", label: "Physics" },
-  { value: "islamiat", label: "Islamiat" },
+  { value: "history", label: "History", icon: "book-open-page-variant" },
+  { value: "geography", label: "Geography", icon: "earth" },
+  { value: "economics", label: "Economics", icon: "chart-line" },
+  { value: "math", label: "Math", icon: "calculator-variant" },
+  { value: "physics", label: "Physics", icon: "atom" },
+  { value: "islamiat", label: "Islamiat", icon: "star-crescent" },
 ];
 
 const QUESTION_COUNT_PRESETS = [3, 5, 10, 15, 20];
 
 const DIFFICULTY_OPTIONS = [
-  { value: "easy", label: "Easy" },
-  { value: "medium", label: "Medium" },
-  { value: "hard", label: "Hard" },
+  {
+    value: "easy",
+    label: "Easy",
+    hint: "Basics",
+    icon: "speedometer-slow",
+  },
+  {
+    value: "medium",
+    label: "Medium",
+    hint: "Standard",
+    icon: "speedometer-medium",
+  },
+  {
+    value: "hard",
+    label: "Hard",
+    hint: "Advanced",
+    icon: "speedometer",
+  },
 ];
+
+function formatDifficultyLabel(value) {
+  if (!value) return "Medium";
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
 export default function QuizzesScreen() {
   const router = useRouter();
@@ -52,6 +72,11 @@ export default function QuizzesScreen() {
 
   const normalizedSubject = subject.trim().toLowerCase();
   const canSubmit = Boolean(subject.trim() || topic.trim()) && !isPending;
+  const summarySubject = subject.trim() || "Any subject";
+  const summaryTopic = topic.trim();
+  const activeDifficulty =
+    DIFFICULTY_OPTIONS.find((item) => item.value === difficulty) ||
+    DIFFICULTY_OPTIONS[1];
 
   const handleToggleSubjectChip = (value) => {
     setSubject((prev) => (prev.trim().toLowerCase() === value ? "" : value));
@@ -130,26 +155,62 @@ export default function QuizzesScreen() {
               icon="creation"
             />
 
+            {/* Quick Access: My Quiz Attempts Banner */}
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => router.push("/quizzes/attempts")}
-              style={styles.attemptsButton}
+              style={styles.attemptsBannerWrap}
             >
-              <MaterialCommunityIcons
-                name="history"
-                size={19}
-                color={colors.accent}
-              />
-              <Text style={styles.attemptsButtonText}>My attempts</Text>
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={21}
-                color={colors.textMuted}
-              />
+              <LinearGradient
+                colors={[colors.accentGradientStart, colors.accentGradientEnd]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.attemptsBanner}
+              >
+                <View style={styles.attemptsIconBox}>
+                  <MaterialCommunityIcons
+                    name="history"
+                    size={22}
+                    color={colors.accent}
+                  />
+                </View>
+                <View style={styles.attemptsCopy}>
+                  <Text style={styles.attemptsTitle}>My Quiz Attempts</Text>
+                  <Text style={styles.attemptsSubtitle} numberOfLines={2}>
+                    Review past scores, grades & detailed solutions
+                  </Text>
+                </View>
+                <View style={styles.attemptsChevronPill}>
+                  <MaterialCommunityIcons
+                    name="chevron-right"
+                    size={20}
+                    color={colors.accent}
+                  />
+                </View>
+              </LinearGradient>
             </TouchableOpacity>
 
+            {/* Step 1: Subject & Topic */}
             <View style={styles.card}>
-              <Text style={styles.label}>Subject</Text>
+              <View style={styles.cardHeader}>
+                <View style={styles.cardHeaderIcon}>
+                  <MaterialCommunityIcons
+                    name="book-open-page-variant-outline"
+                    size={20}
+                    color={colors.accent}
+                  />
+                </View>
+                <View style={styles.cardHeaderCopy}>
+                  <Text style={styles.cardTitle}>Subject & Topic</Text>
+                  <Text style={styles.cardSubtitle}>
+                    Pick a preset or enter any custom subject
+                  </Text>
+                </View>
+                <View style={styles.stepBadge}>
+                  <Text style={styles.stepBadgeText}>STEP 1</Text>
+                </View>
+              </View>
+
               <View style={styles.chipWrap}>
                 {SUBJECT_PRESETS.map((item) => {
                   const selected = normalizedSubject === item.value;
@@ -159,8 +220,16 @@ export default function QuizzesScreen() {
                       activeOpacity={0.8}
                       disabled={isPending}
                       onPress={() => handleToggleSubjectChip(item.value)}
-                      style={[styles.chip, selected && styles.chipSelected]}
+                      style={[
+                        styles.subjectChip,
+                        selected && styles.chipSelected,
+                      ]}
                     >
+                      <MaterialCommunityIcons
+                        name={item.icon}
+                        size={15}
+                        color={selected ? colors.accent : colors.textMuted}
+                      />
                       <Text
                         style={[
                           styles.chipText,
@@ -169,38 +238,125 @@ export default function QuizzesScreen() {
                       >
                         {item.label}
                       </Text>
+                      {selected ? (
+                        <MaterialCommunityIcons
+                          name="check-circle"
+                          size={14}
+                          color={colors.accent}
+                        />
+                      ) : null}
                     </TouchableOpacity>
                   );
                 })}
               </View>
-              <TextInput
-                value={subject}
-                onChangeText={handleSubjectChange}
-                editable={!isPending}
-                placeholder="Or type any subject (e.g. Biology)"
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
-                returnKeyType="next"
-              />
 
-              <Text style={[styles.label, styles.sectionSpacing]}>Topic</Text>
-              <TextInput
-                value={topic}
-                onChangeText={handleTopicChange}
-                editable={!isPending}
-                placeholder="e.g. Pakistan Movement, Supply & Demand"
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
-                returnKeyType="done"
-              />
-              <Text style={styles.helperText}>
-                Provide a subject, a topic, or both.
+              <Text style={styles.inputLabel}>Custom subject</Text>
+              <View style={styles.inputWrap}>
+                <MaterialCommunityIcons
+                  name="shape-outline"
+                  size={18}
+                  color={colors.textMuted}
+                  style={styles.inputLeadingIcon}
+                />
+                <TextInput
+                  value={subject}
+                  onChangeText={handleSubjectChange}
+                  editable={!isPending}
+                  placeholder="Or type any subject (e.g. Biology)"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.inputField}
+                  returnKeyType="next"
+                />
+                {subject.length > 0 && !isPending ? (
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setSubject("")}
+                    hitSlop={8}
+                    style={styles.clearBtn}
+                  >
+                    <MaterialCommunityIcons
+                      name="close-circle"
+                      size={18}
+                      color={colors.textMuted}
+                    />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+
+              <Text style={[styles.inputLabel, styles.fieldSpacing]}>
+                Specific topic
               </Text>
+              <View style={styles.inputWrap}>
+                <MaterialCommunityIcons
+                  name="tag-outline"
+                  size={18}
+                  color={colors.textMuted}
+                  style={styles.inputLeadingIcon}
+                />
+                <TextInput
+                  value={topic}
+                  onChangeText={handleTopicChange}
+                  editable={!isPending}
+                  placeholder="e.g. Pakistan Movement, Supply & Demand"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.inputField}
+                  returnKeyType="done"
+                />
+                {topic.length > 0 && !isPending ? (
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => setTopic("")}
+                    hitSlop={8}
+                    style={styles.clearBtn}
+                  >
+                    <MaterialCommunityIcons
+                      name="close-circle"
+                      size={18}
+                      color={colors.textMuted}
+                    />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+
+              <View style={styles.helperRow}>
+                <MaterialCommunityIcons
+                  name="lightbulb-on-outline"
+                  size={15}
+                  color={colors.accent}
+                />
+                <Text style={styles.helperText}>
+                  Provide a subject, a specific topic, or both for targeted MCQs.
+                </Text>
+              </View>
             </View>
 
+            {/* Step 2: Quiz Parameters */}
             <View style={styles.card}>
-              <View style={styles.countHeader}>
-                <Text style={styles.label}>Number of questions</Text>
+              <View style={styles.cardHeader}>
+                <View style={styles.cardHeaderIcon}>
+                  <MaterialCommunityIcons
+                    name="tune-variant"
+                    size={20}
+                    color={colors.accent}
+                  />
+                </View>
+                <View style={styles.cardHeaderCopy}>
+                  <Text style={styles.cardTitle}>Quiz Parameters</Text>
+                  <Text style={styles.cardSubtitle}>
+                    Set length and challenge level
+                  </Text>
+                </View>
+                <View style={styles.stepBadge}>
+                  <Text style={styles.stepBadgeText}>STEP 2</Text>
+                </View>
+              </View>
+
+              {/* Question Count Control Strip */}
+              <View style={styles.countStrip}>
+                <View style={styles.countLabelCol}>
+                  <Text style={styles.countTitle}>Number of questions</Text>
+                  <Text style={styles.countCaption}>1 to 20 MCQs</Text>
+                </View>
                 <View style={styles.stepper}>
                   <TouchableOpacity
                     activeOpacity={0.8}
@@ -222,7 +378,9 @@ export default function QuizzesScreen() {
                       }
                     />
                   </TouchableOpacity>
-                  <Text style={styles.stepperValue}>{questionCount}</Text>
+                  <View style={styles.stepperValueBox}>
+                    <Text style={styles.stepperValue}>{questionCount}</Text>
+                  </View>
                   <TouchableOpacity
                     activeOpacity={0.8}
                     disabled={isPending || questionCount >= 20}
@@ -246,7 +404,7 @@ export default function QuizzesScreen() {
                 </View>
               </View>
 
-              <View style={styles.chipWrap}>
+              <View style={styles.countPresetRow}>
                 {QUESTION_COUNT_PRESETS.map((count) => {
                   const selected = questionCount === count;
                   return (
@@ -256,7 +414,6 @@ export default function QuizzesScreen() {
                       disabled={isPending}
                       onPress={() => setQuestionCount(count)}
                       style={[
-                        styles.chip,
                         styles.countChip,
                         selected && styles.chipSelected,
                       ]}
@@ -274,8 +431,9 @@ export default function QuizzesScreen() {
                 })}
               </View>
 
-              <Text style={[styles.label, styles.sectionSpacing]}>
-                Difficulty
+              {/* Difficulty Tiles */}
+              <Text style={[styles.inputLabel, styles.fieldSpacing]}>
+                Difficulty level
               </Text>
               <View style={styles.difficultyRow}>
                 {DIFFICULTY_OPTIONS.map((option) => {
@@ -283,40 +441,103 @@ export default function QuizzesScreen() {
                   return (
                     <TouchableOpacity
                       key={option.value}
-                      activeOpacity={0.8}
+                      activeOpacity={0.82}
                       disabled={isPending}
                       onPress={() => setDifficulty(option.value)}
                       style={[
-                        styles.difficultyChip,
-                        selected && styles.chipSelected,
+                        styles.difficultyTile,
+                        selected && styles.difficultyTileSelected,
                       ]}
                     >
+                      <View
+                        style={[
+                          styles.difficultyIconBox,
+                          selected && styles.difficultyIconBoxSelected,
+                        ]}
+                      >
+                        <MaterialCommunityIcons
+                          name={option.icon}
+                          size={20}
+                          color={selected ? colors.accent : colors.textMuted}
+                        />
+                      </View>
                       <Text
                         style={[
-                          styles.chipText,
+                          styles.difficultyLabel,
                           selected && styles.chipTextSelected,
                         ]}
                       >
                         {option.label}
                       </Text>
+                      <Text style={styles.difficultyHint}>{option.hint}</Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
             </View>
 
-            <View style={styles.infoNotice}>
-              <MaterialCommunityIcons
-                name="lock-outline"
-                size={18}
-                color={colors.accent}
-              />
-              <Text style={styles.infoNoticeText}>
-                Generated quizzes are saved privately to your account, and
-                correct answers stay hidden until you submit your attempt.
-              </Text>
+            {/* Live Blueprint Summary & Privacy Card */}
+            <View style={styles.summaryCard}>
+              <View style={styles.summaryPillsRow}>
+                <View style={styles.summaryPillAccent}>
+                  <MaterialCommunityIcons
+                    name="book-outline"
+                    size={13}
+                    color={colors.accent}
+                  />
+                  <Text style={styles.summaryPillAccentText} numberOfLines={1}>
+                    {summarySubject}
+                  </Text>
+                </View>
+                {summaryTopic ? (
+                  <View style={styles.summaryPill}>
+                    <MaterialCommunityIcons
+                      name="tag-outline"
+                      size={13}
+                      color={colors.textSecondary}
+                    />
+                    <Text style={styles.summaryPillText} numberOfLines={1}>
+                      {summaryTopic}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={styles.summaryPill}>
+                  <MaterialCommunityIcons
+                    name="format-list-numbered"
+                    size={13}
+                    color={colors.textSecondary}
+                  />
+                  <Text style={styles.summaryPillText}>
+                    {questionCount} {questionCount === 1 ? "MCQ" : "MCQs"}
+                  </Text>
+                </View>
+                <View style={styles.summaryPill}>
+                  <MaterialCommunityIcons
+                    name={activeDifficulty.icon}
+                    size={13}
+                    color={colors.textSecondary}
+                  />
+                  <Text style={styles.summaryPillText}>
+                    {formatDifficultyLabel(difficulty)}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.summaryDivider} />
+
+              <View style={styles.privacyRow}>
+                <MaterialCommunityIcons
+                  name="shield-lock-outline"
+                  size={17}
+                  color={colors.accent}
+                />
+                <Text style={styles.privacyText}>
+                  Saved privately to your account · Correct answers stay hidden until you submit.
+                </Text>
+              </View>
             </View>
 
+            {/* Primary Generate Button */}
             <TouchableOpacity
               activeOpacity={0.85}
               disabled={!canSubmit}
@@ -330,25 +551,32 @@ export default function QuizzesScreen() {
                 <>
                   <ActivityIndicator size="small" color={colors.buttonText} />
                   <Text style={styles.primaryButtonText}>
-                    Generating quiz...
+                    Generating your quiz...
                   </Text>
                 </>
               ) : (
                 <>
                   <MaterialCommunityIcons
                     name="creation"
-                    size={20}
+                    size={21}
                     color={colors.buttonText}
                   />
-                  <Text style={styles.primaryButtonText}>Generate quiz</Text>
+                  <Text style={styles.primaryButtonText}>Generate AI Quiz</Text>
                 </>
               )}
             </TouchableOpacity>
 
             {isPending ? (
-              <Text style={styles.loadingHint}>
-                AI generation may take up to a minute.
-              </Text>
+              <View style={styles.pendingBanner}>
+                <MaterialCommunityIcons
+                  name="clock-outline"
+                  size={15}
+                  color={colors.accent}
+                />
+                <Text style={styles.pendingBannerText}>
+                  Crafting questions with AI — this may take up to a minute.
+                </Text>
+              </View>
             ) : null}
           </ScrollView>
         </KeyboardAvoidingView>
@@ -360,62 +588,150 @@ export default function QuizzesScreen() {
 const makeStyles = (colors) =>
   StyleSheet.create({
     scrollContent: {
-      paddingHorizontal: 22,
+      paddingHorizontal: 20,
       paddingTop: 8,
       paddingBottom: 48,
     },
-    attemptsButton: {
-      minHeight: 50,
+    attemptsBannerWrap: {
+      marginTop: 8,
+      marginBottom: 16,
+      borderRadius: 20,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      overflow: "hidden",
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.14,
+          shadowRadius: 12,
+        },
+        android: { elevation: 3 },
+      }),
+    },
+    attemptsBanner: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
-      paddingHorizontal: 14,
-      marginBottom: 14,
-      borderRadius: 14,
+      gap: 13,
+      paddingHorizontal: 15,
+      paddingVertical: 14,
+    },
+    attemptsIconBox: {
+      width: 42,
+      height: 42,
+      borderRadius: 13,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    attemptsCopy: {
+      flex: 1,
+      minWidth: 0,
+    },
+    attemptsTitle: {
+      color: colors.textPrimary,
+      fontSize: 14.5,
+      fontWeight: "800",
+    },
+    attemptsSubtitle: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 17,
+      marginTop: 2,
+    },
+    attemptsChevronPill: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: "center",
+      justifyContent: "center",
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
-    },
-    attemptsButtonText: {
-      flex: 1,
-      color: colors.textPrimary,
-      fontSize: 13,
-      fontWeight: "700",
     },
     card: {
       padding: 16,
       marginBottom: 14,
-      borderRadius: 18,
+      borderRadius: 20,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 5 },
+          shadowOpacity: 0.08,
+          shadowRadius: 10,
+        },
+        android: { elevation: 2 },
+      }),
     },
-    label: {
-      color: colors.textPrimary,
-      fontSize: 13,
-      fontWeight: "800",
-      marginBottom: 10,
-    },
-    sectionSpacing: {
-      marginTop: 18,
-    },
-    chipWrap: {
+    cardHeader: {
       flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 8,
-      marginBottom: 12,
+      alignItems: "center",
+      gap: 11,
+      marginBottom: 15,
+      paddingBottom: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.rowDivider,
     },
-    chip: {
-      paddingHorizontal: 13,
-      paddingVertical: 8,
+    cardHeaderIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    cardHeaderCopy: {
+      flex: 1,
+      minWidth: 0,
+    },
+    cardTitle: {
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: "800",
+    },
+    cardSubtitle: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      marginTop: 2,
+    },
+    stepBadge: {
+      paddingHorizontal: 9,
+      paddingVertical: 4,
       borderRadius: 999,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
-    countChip: {
-      minWidth: 46,
+    stepBadgeText: {
+      color: colors.accent,
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 0.6,
+    },
+    chipWrap: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 16,
+    },
+    subjectChip: {
+      flexDirection: "row",
       alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
     },
     chipSelected: {
       backgroundColor: colors.accentSoft,
@@ -423,113 +739,287 @@ const makeStyles = (colors) =>
     },
     chipText: {
       color: colors.textSecondary,
-      fontSize: 12,
+      fontSize: 12.5,
       fontWeight: "700",
     },
     chipTextSelected: {
       color: colors.accent,
     },
-    input: {
-      minHeight: 46,
-      paddingHorizontal: 13,
-      paddingVertical: 10,
-      borderRadius: 13,
+    inputLabel: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: "800",
+      letterSpacing: 0.3,
+      marginBottom: 7,
+    },
+    fieldSpacing: {
+      marginTop: 14,
+    },
+    inputWrap: {
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 12,
+      borderRadius: 14,
       backgroundColor: colors.inputBackground,
       borderWidth: 1,
       borderColor: colors.inputBorder,
+    },
+    inputLeadingIcon: {
+      marginRight: 9,
+    },
+    inputField: {
+      flex: 1,
       color: colors.textPrimary,
-      fontSize: 13,
+      fontSize: 13.5,
+      paddingVertical: 11,
+    },
+    clearBtn: {
+      marginLeft: 6,
+      padding: 2,
+    },
+    helperRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 7,
+      marginTop: 11,
+      paddingHorizontal: 11,
+      paddingVertical: 8,
+      borderRadius: 11,
+      backgroundColor: colors.surfaceAlt,
     },
     helperText: {
+      flex: 1,
       color: colors.textMuted,
       fontSize: 11.5,
-      marginTop: 8,
+      lineHeight: 16,
+      fontWeight: "500",
     },
-    countHeader: {
+    countStrip: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      marginBottom: 12,
+      padding: 12,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    countLabelCol: {
+      flex: 1,
+      paddingRight: 10,
+    },
+    countTitle: {
+      color: colors.textPrimary,
+      fontSize: 13.5,
+      fontWeight: "800",
+    },
+    countCaption: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      marginTop: 2,
     },
     stepper: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
+      gap: 8,
     },
     stepperButton: {
-      width: 34,
-      height: 34,
-      borderRadius: 10,
+      width: 36,
+      height: 36,
+      borderRadius: 11,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.surfaceAlt,
+      backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
     stepperButtonDisabled: {
       opacity: 0.45,
     },
-    stepperValue: {
-      minWidth: 26,
-      textAlign: "center",
-      color: colors.textPrimary,
-      fontSize: 16,
-      fontWeight: "800",
-    },
-    difficultyRow: {
-      flexDirection: "row",
-      gap: 10,
-    },
-    difficultyChip: {
-      flex: 1,
-      minHeight: 42,
+    stepperValueBox: {
+      minWidth: 34,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 12,
+    },
+    stepperValue: {
+      textAlign: "center",
+      color: colors.accent,
+      fontSize: 18,
+      fontWeight: "900",
+    },
+    countPresetRow: {
+      flexDirection: "row",
+      gap: 8,
+      marginTop: 12,
+    },
+    countChip: {
+      flex: 1,
+      minHeight: 38,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 11,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
-    infoNotice: {
+    difficultyRow: {
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 2,
+    },
+    difficultyTile: {
+      flex: 1,
+      alignItems: "center",
+      paddingVertical: 13,
+      paddingHorizontal: 8,
+      borderRadius: 15,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    difficultyTileSelected: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    difficultyIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      marginBottom: 8,
+    },
+    difficultyIconBoxSelected: {
+      backgroundColor: colors.surface,
+      borderColor: colors.accentBorder,
+    },
+    difficultyLabel: {
+      color: colors.textPrimary,
+      fontSize: 13,
+      fontWeight: "800",
+    },
+    difficultyHint: {
+      color: colors.textMuted,
+      fontSize: 10.5,
+      fontWeight: "600",
+      marginTop: 2,
+    },
+    summaryCard: {
+      padding: 14,
+      marginBottom: 18,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorderSoft,
+    },
+    summaryPillsRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 7,
+    },
+    summaryPillAccent: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 9,
-      padding: 13,
-      marginBottom: 18,
-      borderRadius: 14,
+      gap: 5,
+      maxWidth: "100%",
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
       backgroundColor: colors.accentSoft,
       borderWidth: 1,
       borderColor: colors.accentBorder,
     },
-    infoNoticeText: {
+    summaryPillAccentText: {
+      color: colors.accent,
+      fontSize: 11.5,
+      fontWeight: "800",
+      flexShrink: 1,
+    },
+    summaryPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      maxWidth: "100%",
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    summaryPillText: {
+      color: colors.textSecondary,
+      fontSize: 11.5,
+      fontWeight: "700",
+      flexShrink: 1,
+    },
+    summaryDivider: {
+      height: 1,
+      backgroundColor: colors.rowDivider,
+      marginVertical: 11,
+    },
+    privacyRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    privacyText: {
       flex: 1,
       color: colors.textSecondary,
-      fontSize: 12,
-      lineHeight: 17,
+      fontSize: 11.5,
+      lineHeight: 16,
       fontWeight: "600",
     },
     primaryButton: {
-      minHeight: 52,
+      minHeight: 54,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 9,
       paddingHorizontal: 18,
-      borderRadius: 15,
+      borderRadius: 16,
       backgroundColor: colors.accent,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.25,
+          shadowRadius: 12,
+        },
+        android: { elevation: 4 },
+      }),
     },
     primaryButtonDisabled: {
-      opacity: 0.55,
+      opacity: 0.52,
     },
     primaryButtonText: {
       color: colors.buttonText,
-      fontSize: 15,
+      fontSize: 15.5,
       fontWeight: "800",
+      letterSpacing: 0.2,
     },
-    loadingHint: {
-      color: colors.textMuted,
+    pendingBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 7,
+      marginTop: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderRadius: 12,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    pendingBannerText: {
+      color: colors.textSecondary,
       fontSize: 12,
+      fontWeight: "600",
+      flexShrink: 1,
       textAlign: "center",
-      marginTop: 10,
     },
   });

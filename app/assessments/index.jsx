@@ -54,6 +54,11 @@ export default function AnswerAssessmentScreen() {
   const canSubmit =
     Boolean(questionText.trim()) && Boolean(answerText.trim()) && !isBusy;
 
+  const wordCount = answerText.trim()
+    ? answerText.trim().split(/\s+/).length
+    : 0;
+  const hasOptionalContext = Boolean(topicTag.trim() || markingCriteria.trim());
+
   const handlePickOcrImage = async (source) => {
     try {
       const permission =
@@ -234,7 +239,7 @@ export default function AnswerAssessmentScreen() {
             <ScreenHeader
               onBack={() => router.back()}
               title="Answer Assessment"
-              subtitle="Get AI rubric marking and detailed feedback."
+              subtitle="Rubric-based marking and detailed feedback."
               icon="file-check-outline"
             />
 
@@ -246,29 +251,31 @@ export default function AnswerAssessmentScreen() {
               />
             ) : (
               <>
-                {/* Subject & Marks Card */}
+                {/* Paper Setup Card */}
                 <View style={styles.card}>
-                  <Text style={styles.label}>Subject</Text>
-                  <View style={styles.chipWrap}>
+                  <Text style={styles.kicker}>Paper setup</Text>
+
+                  <Text style={styles.fieldLabel}>Subject</Text>
+                  <View style={styles.subjectWrap}>
                     {ASSESSMENT_SUBJECTS.map((item) => {
                       const selected = subject === item.value;
                       return (
                         <TouchableOpacity
                           key={item.value}
-                          activeOpacity={0.8}
+                          activeOpacity={0.78}
                           disabled={isBusy}
                           onPress={() => {
                             setSubject(item.value);
                           }}
                           style={[
-                            styles.chip,
-                            selected && styles.chipSelected,
+                            styles.subjectPill,
+                            selected && styles.subjectPillSelected,
                           ]}
                         >
                           <Text
                             style={[
-                              styles.chipText,
-                              selected && styles.chipTextSelected,
+                              styles.subjectPillText,
+                              selected && styles.subjectPillTextSelected,
                             ]}
                           >
                             {item.label}
@@ -278,22 +285,28 @@ export default function AnswerAssessmentScreen() {
                     })}
                   </View>
 
-                  <View style={[styles.marksHeader, styles.sectionSpacing]}>
-                    <Text style={styles.labelNoMargin}>Marks available</Text>
-                    <View style={styles.stepper}>
+                  <View style={styles.divider} />
+
+                  <View style={styles.marksHeaderRow}>
+                    <View>
+                      <Text style={styles.marksTitle}>Marks available</Text>
+                      <Text style={styles.marksSub}>1 – 100</Text>
+                    </View>
+
+                    <View style={styles.stepperGroup}>
                       <TouchableOpacity
-                        activeOpacity={0.8}
+                        activeOpacity={0.72}
                         disabled={isBusy || marksAvailable <= 1}
                         onPress={() => adjustMarks(-1)}
                         style={[
-                          styles.stepperButton,
+                          styles.stepperBtn,
                           (isBusy || marksAvailable <= 1) &&
-                            styles.stepperButtonDisabled,
+                            styles.stepperBtnDisabled,
                         ]}
                       >
                         <MaterialCommunityIcons
                           name="minus"
-                          size={18}
+                          size={17}
                           color={
                             isBusy || marksAvailable <= 1
                               ? colors.textMuted
@@ -301,20 +314,22 @@ export default function AnswerAssessmentScreen() {
                           }
                         />
                       </TouchableOpacity>
+                      <View style={styles.stepperDivider} />
                       <Text style={styles.stepperValue}>{marksAvailable}</Text>
+                      <View style={styles.stepperDivider} />
                       <TouchableOpacity
-                        activeOpacity={0.8}
+                        activeOpacity={0.72}
                         disabled={isBusy || marksAvailable >= 100}
                         onPress={() => adjustMarks(1)}
                         style={[
-                          styles.stepperButton,
+                          styles.stepperBtn,
                           (isBusy || marksAvailable >= 100) &&
-                            styles.stepperButtonDisabled,
+                            styles.stepperBtnDisabled,
                         ]}
                       >
                         <MaterialCommunityIcons
                           name="plus"
-                          size={18}
+                          size={17}
                           color={
                             isBusy || marksAvailable >= 100
                               ? colors.textMuted
@@ -325,27 +340,26 @@ export default function AnswerAssessmentScreen() {
                     </View>
                   </View>
 
-                  <View style={styles.chipWrapNoMargin}>
+                  <View style={styles.presetRow}>
                     {MARKS_PRESETS.map((mark) => {
                       const selected = marksAvailable === mark;
                       return (
                         <TouchableOpacity
                           key={mark}
-                          activeOpacity={0.8}
+                          activeOpacity={0.78}
                           disabled={isBusy}
                           onPress={() => {
                             setMarksAvailable(mark);
                           }}
                           style={[
-                            styles.chip,
-                            styles.markChip,
-                            selected && styles.chipSelected,
+                            styles.presetPill,
+                            selected && styles.presetPillSelected,
                           ]}
                         >
                           <Text
                             style={[
-                              styles.chipText,
-                              selected && styles.chipTextSelected,
+                              styles.presetPillText,
+                              selected && styles.presetPillTextSelected,
                             ]}
                           >
                             {mark}
@@ -356,9 +370,12 @@ export default function AnswerAssessmentScreen() {
                   </View>
                 </View>
 
-                {/* Question & Answer Card */}
+                {/* Exam Sheet Card */}
                 <View style={styles.card}>
-                  <Text style={styles.label}>Question</Text>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.kickerNoMargin}>Question</Text>
+                    <Text style={styles.labelMeta}>Required</Text>
+                  </View>
                   <TextInput
                     value={questionText}
                     onChangeText={(text) => {
@@ -372,44 +389,48 @@ export default function AnswerAssessmentScreen() {
                     style={[styles.input, styles.questionInput]}
                   />
 
-                  <Text style={[styles.label, styles.sectionSpacing]}>
-                    Your answer
-                  </Text>
+                  <View style={styles.divider} />
 
-                  {/* Scan / Upload Answer (OCR) */}
-                  <View style={styles.ocrBox}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.kickerNoMargin}>Your answer</Text>
+                    <Text style={styles.labelMeta}>
+                      {wordCount} {wordCount === 1 ? "word" : "words"}
+                    </Text>
+                  </View>
+
+                  {/* Import from Photo (OCR) Toolbar */}
+                  <View style={styles.ocrToolbar}>
                     <View style={styles.ocrHeaderRow}>
                       <MaterialCommunityIcons
                         name="text-recognition"
-                        size={17}
-                        color={colors.accent}
+                        size={16}
+                        color={colors.textSecondary}
                       />
-                      <Text style={styles.ocrTitle}>
-                        Scan handwritten or printed answer
-                      </Text>
+                      <Text style={styles.ocrTitle}>Import from photo</Text>
                     </View>
 
-                    <View style={styles.ocrModeRow}>
+                    <View style={styles.segmentedTrack}>
                       {OCR_MODES.map((item) => {
                         const selected = ocrMode === item.value;
                         return (
                           <TouchableOpacity
                             key={item.value}
-                            activeOpacity={0.8}
+                            activeOpacity={0.78}
                             disabled={isBusy}
                             onPress={() => {
                               setOcrMode(item.value);
                             }}
                             style={[
-                              styles.ocrModeChip,
-                              selected && styles.chipSelected,
+                              styles.segmentItem,
+                              selected && styles.segmentItemSelected,
                             ]}
                           >
                             <Text
                               style={[
-                                styles.ocrModeChipText,
-                                selected && styles.chipTextSelected,
+                                styles.segmentText,
+                                selected && styles.segmentTextSelected,
                               ]}
+                              numberOfLines={1}
                             >
                               {item.label}
                             </Text>
@@ -420,7 +441,7 @@ export default function AnswerAssessmentScreen() {
 
                     <View style={styles.ocrButtonsRow}>
                       <TouchableOpacity
-                        activeOpacity={0.85}
+                        activeOpacity={0.8}
                         disabled={isBusy}
                         onPress={() => handlePickOcrImage("camera")}
                         style={[
@@ -430,13 +451,13 @@ export default function AnswerAssessmentScreen() {
                       >
                         <MaterialCommunityIcons
                           name="camera-outline"
-                          size={18}
+                          size={17}
                           color={colors.accent}
                         />
                         <Text style={styles.ocrActionButtonText}>Camera</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        activeOpacity={0.85}
+                        activeOpacity={0.8}
                         disabled={isBusy}
                         onPress={() => handlePickOcrImage("gallery")}
                         style={[
@@ -446,7 +467,7 @@ export default function AnswerAssessmentScreen() {
                       >
                         <MaterialCommunityIcons
                           name="image-outline"
-                          size={18}
+                          size={17}
                           color={colors.accent}
                         />
                         <Text style={styles.ocrActionButtonText}>Gallery</Text>
@@ -472,7 +493,7 @@ export default function AnswerAssessmentScreen() {
                         ) : null}
                         <View style={styles.ocrSuccessCopy}>
                           <Text style={styles.ocrSuccessTitle}>
-                            Extracted text added
+                            Text extracted
                           </Text>
                           <Text style={styles.ocrSuccessSub}>
                             {`${Math.round((ocrMeta.confidence || 0) * 100)}% confidence`}
@@ -482,13 +503,14 @@ export default function AnswerAssessmentScreen() {
                           </Text>
                         </View>
                         <TouchableOpacity
-                          activeOpacity={0.75}
+                          activeOpacity={0.7}
                           onPress={handleDismissOcrMeta}
                           hitSlop={8}
+                          style={styles.ocrDismissBtn}
                         >
                           <MaterialCommunityIcons
-                            name="close-circle-outline"
-                            size={20}
+                            name="close"
+                            size={17}
                             color={colors.textMuted}
                           />
                         </TouchableOpacity>
@@ -504,23 +526,35 @@ export default function AnswerAssessmentScreen() {
                     editable={!isBusy}
                     multiline
                     textAlignVertical="top"
-                    placeholder="Write your full answer here for AI marking and feedback..."
+                    placeholder="Write your full answer here for rubric marking and feedback..."
                     placeholderTextColor={colors.textMuted}
                     style={[styles.input, styles.answerInput]}
                   />
                 </View>
 
-                {/* Optional Fields Accordion */}
-                <View style={styles.card}>
+                {/* Optional Context Disclosure */}
+                <View style={styles.disclosureCard}>
                   <TouchableOpacity
-                    activeOpacity={0.8}
+                    activeOpacity={0.78}
                     disabled={isBusy}
                     onPress={() => setShowOptional((prev) => !prev)}
                     style={styles.optionalToggle}
                   >
-                    <Text style={styles.optionalToggleText}>
-                      Optional: Topic & Marking Criteria
-                    </Text>
+                    <View style={styles.optionalHeaderText}>
+                      <Text style={styles.optionalToggleTitle}>
+                        Topic & Marking Criteria
+                      </Text>
+                      <Text
+                        style={[
+                          styles.optionalToggleSub,
+                          hasOptionalContext && styles.optionalActiveSub,
+                        ]}
+                      >
+                        {hasOptionalContext
+                          ? "Active"
+                          : "Optional rubric context"}
+                      </Text>
+                    </View>
                     <MaterialCommunityIcons
                       name={showOptional ? "chevron-up" : "chevron-down"}
                       size={22}
@@ -530,7 +564,7 @@ export default function AnswerAssessmentScreen() {
 
                   {showOptional ? (
                     <View style={styles.optionalFields}>
-                      <Text style={styles.label}>Topic tag</Text>
+                      <Text style={styles.fieldLabel}>Topic tag</Text>
                       <TextInput
                         value={topicTag}
                         onChangeText={(text) => {
@@ -542,7 +576,7 @@ export default function AnswerAssessmentScreen() {
                         style={styles.input}
                       />
 
-                      <Text style={[styles.label, styles.sectionSpacing]}>
+                      <Text style={[styles.fieldLabel, styles.fieldSpacing]}>
                         Marking criteria
                       </Text>
                       <TextInput
@@ -561,19 +595,7 @@ export default function AnswerAssessmentScreen() {
                   ) : null}
                 </View>
 
-                {/* Provisional Notice */}
-                <View style={styles.infoNotice}>
-                  <MaterialCommunityIcons
-                    name="information-outline"
-                    size={18}
-                    color={colors.accent}
-                  />
-                  <Text style={styles.infoNoticeText}>
-                    AI assessment marks are provisional and meant for practice.
-                  </Text>
-                </View>
-
-                {/* Submit Button */}
+                {/* Submit CTA */}
                 <TouchableOpacity
                   activeOpacity={0.85}
                   disabled={!canSubmit}
@@ -594,22 +616,26 @@ export default function AnswerAssessmentScreen() {
                       </Text>
                     </>
                   ) : (
-                    <>
-                      <MaterialCommunityIcons
-                        name="file-check-outline"
-                        size={20}
-                        color={colors.buttonText}
-                      />
-                      <Text style={styles.primaryButtonText}>
-                        Evaluate answer
-                      </Text>
-                    </>
+                    <Text style={styles.primaryButtonText}>
+                      Evaluate Answer
+                    </Text>
                   )}
                 </TouchableOpacity>
 
+                <View style={styles.disclaimerRow}>
+                  <MaterialCommunityIcons
+                    name="information-outline"
+                    size={14}
+                    color={colors.textMuted}
+                  />
+                  <Text style={styles.disclaimerText}>
+                    Provisional marks for practice only.
+                  </Text>
+                </View>
+
                 {isPending ? (
                   <Text style={styles.loadingHint}>
-                    AI marking may take up to a minute.
+                    Evaluation may take up to a minute.
                   </Text>
                 ) : null}
               </>
@@ -624,179 +650,192 @@ export default function AnswerAssessmentScreen() {
 const makeStyles = (colors) =>
   StyleSheet.create({
     scrollContent: {
-      paddingHorizontal: 22,
+      paddingHorizontal: 20,
       paddingTop: 8,
       paddingBottom: 48,
     },
     card: {
       padding: 16,
       marginBottom: 14,
-      borderRadius: 18,
+      borderRadius: 16,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.06,
+          shadowRadius: 8,
+        },
+        android: { elevation: 2 },
+      }),
     },
-    label: {
-      color: colors.textPrimary,
-      fontSize: 13,
-      fontWeight: "800",
-      marginBottom: 10,
-    },
-    labelNoMargin: {
-      color: colors.textPrimary,
-      fontSize: 13,
-      fontWeight: "800",
-    },
-    sectionSpacing: {
-      marginTop: 18,
-    },
-    chipWrap: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    chipWrapNoMargin: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 8,
-      marginTop: 10,
-    },
-    chip: {
-      paddingHorizontal: 13,
-      paddingVertical: 8,
-      borderRadius: 999,
-      backgroundColor: colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-    },
-    markChip: {
-      minWidth: 46,
-      alignItems: "center",
-    },
-    chipSelected: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentBorder,
-    },
-    chipText: {
+    kicker: {
       color: colors.textSecondary,
-      fontSize: 12,
+      fontSize: 11.5,
       fontWeight: "700",
+      letterSpacing: 0.6,
+      textTransform: "uppercase",
+      marginBottom: 14,
     },
-    chipTextSelected: {
-      color: colors.accent,
+    kickerNoMargin: {
+      color: colors.textSecondary,
+      fontSize: 11.5,
+      fontWeight: "700",
+      letterSpacing: 0.6,
+      textTransform: "uppercase",
     },
-    marksHeader: {
+    fieldLabel: {
+      color: colors.textPrimary,
+      fontSize: 13,
+      fontWeight: "600",
+      marginBottom: 9,
+    },
+    fieldSpacing: {
+      marginTop: 16,
+    },
+    labelRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+      marginBottom: 10,
     },
-    stepper: {
+    labelMeta: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "500",
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.rowDivider,
+      marginVertical: 16,
+    },
+    subjectWrap: {
       flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
+      flexWrap: "wrap",
+      gap: 8,
     },
-    stepperButton: {
-      width: 34,
-      height: 34,
+    subjectPill: {
+      paddingHorizontal: 13,
+      paddingVertical: 8,
       borderRadius: 10,
-      alignItems: "center",
-      justifyContent: "center",
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
-    stepperButtonDisabled: {
-      opacity: 0.45,
+    subjectPillSelected: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    subjectPillText: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      fontWeight: "600",
+    },
+    subjectPillTextSelected: {
+      color: colors.buttonText,
+      fontWeight: "700",
+    },
+    marksHeaderRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 12,
+    },
+    marksTitle: {
+      color: colors.textPrimary,
+      fontSize: 13.5,
+      fontWeight: "700",
+    },
+    marksSub: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      marginTop: 2,
+    },
+    stepperGroup: {
+      flexDirection: "row",
+      alignItems: "center",
+      borderRadius: 12,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      overflow: "hidden",
+    },
+    stepperBtn: {
+      width: 38,
+      height: 36,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    stepperBtnDisabled: {
+      opacity: 0.4,
+    },
+    stepperDivider: {
+      width: 1,
+      height: 20,
+      backgroundColor: colors.cardBorder,
     },
     stepperValue: {
-      minWidth: 28,
+      minWidth: 40,
       textAlign: "center",
       color: colors.textPrimary,
-      fontSize: 16,
-      fontWeight: "800",
+      fontSize: 15,
+      fontWeight: "700",
+    },
+    presetRow: {
+      flexDirection: "row",
+      gap: 7,
+    },
+    presetPill: {
+      flex: 1,
+      minHeight: 36,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 10,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    presetPillSelected: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    presetPillText: {
+      color: colors.textSecondary,
+      fontSize: 12.5,
+      fontWeight: "600",
+    },
+    presetPillTextSelected: {
+      color: colors.accent,
+      fontWeight: "700",
     },
     input: {
       minHeight: 46,
       paddingHorizontal: 13,
-      paddingVertical: 10,
-      borderRadius: 13,
+      paddingVertical: 11,
+      borderRadius: 12,
       backgroundColor: colors.inputBackground,
       borderWidth: 1,
       borderColor: colors.inputBorder,
       color: colors.textPrimary,
-      fontSize: 13.5,
+      fontSize: 14,
+      lineHeight: 20,
     },
     questionInput: {
-      minHeight: 78,
+      minHeight: 84,
     },
     answerInput: {
-      minHeight: 136,
+      minHeight: 152,
+      lineHeight: 21,
     },
     criteriaInput: {
-      minHeight: 72,
+      minHeight: 76,
     },
-    optionalToggle: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    optionalToggleText: {
-      color: colors.textPrimary,
-      fontSize: 13,
-      fontWeight: "800",
-    },
-    optionalFields: {
-      marginTop: 14,
-      paddingTop: 14,
-      borderTopWidth: 1,
-      borderTopColor: colors.cardBorder,
-    },
-    infoNotice: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 9,
-      padding: 13,
-      marginBottom: 18,
-      borderRadius: 14,
-      backgroundColor: colors.accentSoft,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
-    },
-    infoNoticeText: {
-      flex: 1,
-      color: colors.textSecondary,
-      fontSize: 12,
-      lineHeight: 17,
-      fontWeight: "600",
-    },
-    primaryButton: {
-      minHeight: 52,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 9,
-      paddingHorizontal: 18,
-      borderRadius: 15,
-      backgroundColor: colors.accent,
-    },
-    primaryButtonDisabled: {
-      opacity: 0.55,
-    },
-    primaryButtonText: {
-      color: colors.buttonText,
-      fontSize: 15,
-      fontWeight: "800",
-    },
-    loadingHint: {
-      color: colors.textMuted,
-      fontSize: 12,
-      textAlign: "center",
-      marginTop: 10,
-    },
-    ocrBox: {
+    ocrToolbar: {
       padding: 12,
       marginBottom: 12,
-      borderRadius: 14,
+      borderRadius: 13,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
@@ -811,29 +850,44 @@ const makeStyles = (colors) =>
       flex: 1,
       color: colors.textPrimary,
       fontSize: 12.5,
-      fontWeight: "700",
+      fontWeight: "600",
     },
-    ocrModeRow: {
+    segmentedTrack: {
       flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 6,
-    },
-    ocrModeChip: {
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 999,
+      alignItems: "center",
+      padding: 3,
+      borderRadius: 10,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      gap: 3,
     },
-    ocrModeChipText: {
-      color: colors.textSecondary,
-      fontSize: 11.5,
+    segmentItem: {
+      flex: 1,
+      minHeight: 31,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 7,
+      paddingHorizontal: 4,
+      borderWidth: 1,
+      borderColor: "transparent",
+    },
+    segmentItemSelected: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    segmentText: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    segmentTextSelected: {
+      color: colors.accent,
       fontWeight: "700",
     },
     ocrButtonsRow: {
       flexDirection: "row",
-      gap: 10,
+      gap: 8,
     },
     ocrActionButton: {
       flex: 1,
@@ -842,18 +896,18 @@ const makeStyles = (colors) =>
       alignItems: "center",
       justifyContent: "center",
       gap: 7,
-      borderRadius: 11,
-      backgroundColor: colors.accentSoft,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: colors.accentBorder,
+      borderColor: colors.cardBorder,
     },
     ocrActionButtonDisabled: {
       opacity: 0.5,
     },
     ocrActionButtonText: {
-      color: colors.accent,
-      fontSize: 12.5,
-      fontWeight: "800",
+      color: colors.textPrimary,
+      fontSize: 13,
+      fontWeight: "600",
     },
     ocrLoadingRow: {
       flexDirection: "row",
@@ -864,35 +918,130 @@ const makeStyles = (colors) =>
     ocrLoadingText: {
       color: colors.textSecondary,
       fontSize: 12,
-      fontWeight: "600",
+      fontWeight: "500",
     },
     ocrSuccessStrip: {
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
-      padding: 9,
-      borderRadius: 11,
+      padding: 8,
+      borderRadius: 10,
       backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: colors.accentBorder,
+      borderColor: colors.cardBorder,
     },
     ocrThumb: {
-      width: 38,
-      height: 38,
-      borderRadius: 8,
+      width: 36,
+      height: 36,
+      borderRadius: 7,
       backgroundColor: colors.surfaceAlt,
     },
     ocrSuccessCopy: {
       flex: 1,
     },
     ocrSuccessTitle: {
-      color: colors.accent,
-      fontSize: 12,
-      fontWeight: "800",
+      color: colors.textPrimary,
+      fontSize: 12.5,
+      fontWeight: "600",
     },
     ocrSuccessSub: {
       color: colors.textMuted,
       fontSize: 11,
+      marginTop: 1,
+    },
+    ocrDismissBtn: {
+      padding: 4,
+    },
+    disclosureCard: {
+      padding: 15,
+      marginBottom: 18,
+      borderRadius: 16,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 6,
+        },
+        android: { elevation: 1 },
+      }),
+    },
+    optionalToggle: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    optionalHeaderText: {
+      flex: 1,
+    },
+    optionalToggleTitle: {
+      color: colors.textPrimary,
+      fontSize: 13.5,
+      fontWeight: "700",
+    },
+    optionalToggleSub: {
+      color: colors.textMuted,
+      fontSize: 12,
       marginTop: 2,
+    },
+    optionalActiveSub: {
+      color: colors.accent,
+      fontWeight: "600",
+    },
+    optionalFields: {
+      marginTop: 14,
+      paddingTop: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.rowDivider,
+    },
+    primaryButton: {
+      minHeight: 52,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 9,
+      paddingHorizontal: 18,
+      borderRadius: 14,
+      backgroundColor: colors.accent,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.2,
+          shadowRadius: 10,
+        },
+        android: { elevation: 3 },
+      }),
+    },
+    primaryButtonDisabled: {
+      opacity: 0.5,
+    },
+    primaryButtonText: {
+      color: colors.buttonText,
+      fontSize: 15,
+      fontWeight: "700",
+      letterSpacing: 0.2,
+    },
+    disclaimerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      marginTop: 12,
+    },
+    disclaimerText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "500",
+    },
+    loadingHint: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      textAlign: "center",
+      marginTop: 8,
     },
   });

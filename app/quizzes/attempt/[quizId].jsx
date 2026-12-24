@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,6 +34,7 @@ export default function QuizAttemptScreen() {
   const colors = useThemeStore((s) => s.colors);
   const styles = useThemedStyles(makeStyles);
   const question = quiz?.questions[currentIndex];
+  const answeredCount = Object.keys(answers).length;
   const unansweredCount = quiz
     ? quiz.questions.filter((item) => !answers[item._id]).length
     : 0;
@@ -105,16 +107,21 @@ export default function QuizAttemptScreen() {
 
           {isLoading ? (
             <View style={styles.emptyCard}>
-              <ActivityIndicator size="small" color={colors.accent} />
-              <Text style={styles.emptyText}>Loading quiz...</Text>
+              <View style={styles.stateIconBox}>
+                <ActivityIndicator size="small" color={colors.accent} />
+              </View>
+              <Text style={styles.emptyTitle}>Loading quiz</Text>
+              <Text style={styles.emptyText}>Getting your questions ready...</Text>
             </View>
           ) : isError ? (
             <View style={styles.emptyCard}>
-              <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={36}
-                color={colors.danger}
-              />
+              <View style={[styles.stateIconBox, styles.errorIconBox]}>
+                <MaterialCommunityIcons
+                  name="alert-circle-outline"
+                  size={30}
+                  color={colors.danger}
+                />
+              </View>
               <Text style={styles.emptyTitle}>Could not load quiz</Text>
               <Text style={styles.emptyText}>
                 {getApiErrorMessage(error, "This quiz could not be loaded.")}
@@ -138,11 +145,13 @@ export default function QuizAttemptScreen() {
             </View>
           ) : !quiz || !question ? (
             <View style={styles.emptyCard}>
-              <MaterialCommunityIcons
-                name="file-question-outline"
-                size={36}
-                color={colors.textMuted}
-              />
+              <View style={styles.stateIconBox}>
+                <MaterialCommunityIcons
+                  name="file-question-outline"
+                  size={30}
+                  color={colors.textMuted}
+                />
+              </View>
               <Text style={styles.emptyTitle}>Quiz not found</Text>
               <Text style={styles.emptyText}>
                 Go back to the quiz list and choose a quiz.
@@ -157,27 +166,100 @@ export default function QuizAttemptScreen() {
             </View>
           ) : (
             <>
-              <View style={styles.progressHeader}>
-                <Text style={styles.progressText}>
-                  Question {currentIndex + 1} of {quiz.questions.length}
-                </Text>
-                <Text style={styles.progressText}>
-                  {Object.keys(answers).length} answered
-                </Text>
-              </View>
-              <View style={styles.progressTrack}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: `${((currentIndex + 1) / quiz.questions.length) * 100}%` },
-                  ]}
-                />
+              {/* Progress & Question Navigator Card */}
+              <View style={styles.progressCard}>
+                <View style={styles.progressHeader}>
+                  <View style={styles.progressPositionBadge}>
+                    <Text style={styles.progressPositionText}>
+                      Question {currentIndex + 1} of {quiz.questions.length}
+                    </Text>
+                  </View>
+                  <View style={styles.answeredPill}>
+                    <MaterialCommunityIcons
+                      name="check-circle-outline"
+                      size={14}
+                      color={colors.accent}
+                    />
+                    <Text style={styles.answeredPillText}>
+                      {answeredCount} / {quiz.questions.length} answered
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.progressTrack}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${((currentIndex + 1) / quiz.questions.length) * 100}%`,
+                      },
+                    ]}
+                  />
+                </View>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.navPillsRow}
+                >
+                  {quiz.questions.map((item, idx) => {
+                    const isCurrent = idx === currentIndex;
+                    const isAnswered = Boolean(answers[item._id]);
+                    return (
+                      <TouchableOpacity
+                        key={item._id || `q-${idx}`}
+                        activeOpacity={0.8}
+                        disabled={isSubmitting}
+                        onPress={() => setCurrentIndex(idx)}
+                        style={[
+                          styles.navPill,
+                          isAnswered && !isCurrent && styles.navPillAnswered,
+                          isCurrent && styles.navPillCurrent,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.navPillText,
+                            isAnswered && !isCurrent && styles.navPillTextAnswered,
+                            isCurrent && styles.navPillTextCurrent,
+                          ]}
+                        >
+                          {idx + 1}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
               </View>
 
+              {/* Active Question Card */}
               <View style={styles.questionCard}>
-                <Text style={styles.questionNumber}>QUESTION {currentIndex + 1}</Text>
+                <View style={styles.questionMetaRow}>
+                  <View style={styles.questionBadge}>
+                    <Text style={styles.questionNumber}>
+                      QUESTION {currentIndex + 1}
+                    </Text>
+                  </View>
+                  {question.marks > 0 ? (
+                    <View style={styles.marksPill}>
+                      <Text style={styles.marksPillText}>
+                        {question.marks}{" "}
+                        {question.marks === 1 ? "mark" : "marks"}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
                 <Text style={styles.questionPrompt}>{question.prompt}</Text>
-                <Text style={styles.chooseHint}>Choose one answer</Text>
+                <View style={styles.chooseHintRow}>
+                  <MaterialCommunityIcons
+                    name="gesture-tap"
+                    size={14}
+                    color={colors.textMuted}
+                  />
+                  <Text style={styles.chooseHint}>Select one option below</Text>
+                </View>
+
                 <View style={styles.optionsList}>
                   {question.options.map((option) => {
                     const isSelected = answers[question._id] === option.key;
@@ -192,9 +274,17 @@ export default function QuizAttemptScreen() {
                             [question._id]: option.key,
                           }))
                         }
-                        style={[styles.optionButton, isSelected && styles.optionButtonSelected]}
+                        style={[
+                          styles.optionButton,
+                          isSelected && styles.optionButtonSelected,
+                        ]}
                       >
-                        <View style={[styles.optionKey, isSelected && styles.optionKeySelected]}>
+                        <View
+                          style={[
+                            styles.optionKey,
+                            isSelected && styles.optionKeySelected,
+                          ]}
+                        >
                           <Text
                             style={[
                               styles.optionKeyText,
@@ -205,23 +295,29 @@ export default function QuizAttemptScreen() {
                           </Text>
                         </View>
                         <Text
-                          style={[styles.optionText, isSelected && styles.optionTextSelected]}
+                          style={[
+                            styles.optionText,
+                            isSelected && styles.optionTextSelected,
+                          ]}
                         >
                           {option.text}
                         </Text>
-                        {isSelected ? (
-                          <MaterialCommunityIcons
-                            name="check-circle"
-                            size={21}
-                            color={colors.accent}
-                          />
-                        ) : null}
+                        <MaterialCommunityIcons
+                          name={
+                            isSelected
+                              ? "check-circle"
+                              : "checkbox-blank-circle-outline"
+                          }
+                          size={22}
+                          color={isSelected ? colors.accent : colors.cardBorder}
+                        />
                       </TouchableOpacity>
                     );
                   })}
                 </View>
               </View>
 
+              {/* Navigation Footer */}
               <View style={styles.navigationRow}>
                 <TouchableOpacity
                   activeOpacity={0.8}
@@ -235,7 +331,9 @@ export default function QuizAttemptScreen() {
                   <MaterialCommunityIcons
                     name="arrow-left"
                     size={18}
-                    color={currentIndex === 0 ? colors.textMuted : colors.textPrimary}
+                    color={
+                      currentIndex === 0 ? colors.textMuted : colors.textPrimary
+                    }
                   />
                   <Text
                     style={[
@@ -246,46 +344,76 @@ export default function QuizAttemptScreen() {
                     Previous
                   </Text>
                 </TouchableOpacity>
+
                 {currentIndex < quiz.questions.length - 1 ? (
                   <TouchableOpacity
                     activeOpacity={0.85}
                     disabled={isSubmitting}
                     onPress={() => setCurrentIndex((index) => index + 1)}
-                    style={[styles.primaryButton, isSubmitting && styles.disabledButton]}
+                    style={[
+                      styles.primaryButton,
+                      isSubmitting && styles.disabledButton,
+                    ]}
                   >
                     <Text style={styles.primaryButtonText}>Next</Text>
-                    <MaterialCommunityIcons name="arrow-right" size={18} color="#FFFFFF" />
+                    <MaterialCommunityIcons
+                      name="arrow-right"
+                      size={18}
+                      color={colors.buttonText}
+                    />
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
                     activeOpacity={0.85}
                     disabled={isSubmitting}
                     onPress={submitAttempt}
-                    style={[styles.primaryButton, isSubmitting && styles.disabledButton]}
+                    style={[
+                      styles.primaryButton,
+                      isSubmitting && styles.disabledButton,
+                    ]}
                   >
                     {isSubmitting ? (
                       <>
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                        <Text style={styles.primaryButtonText}>Submitting...</Text>
+                        <ActivityIndicator
+                          size="small"
+                          color={colors.buttonText}
+                        />
+                        <Text style={styles.primaryButtonText}>
+                          Submitting...
+                        </Text>
                       </>
                     ) : (
                       <>
-                        <Text style={styles.primaryButtonText}>Submit quiz</Text>
-                        <MaterialCommunityIcons name="check" size={18} color="#FFFFFF" />
+                        <MaterialCommunityIcons
+                          name="send-check-outline"
+                          size={18}
+                          color={colors.buttonText}
+                        />
+                        <Text style={styles.primaryButtonText}>
+                          Submit Quiz
+                        </Text>
                       </>
                     )}
                   </TouchableOpacity>
                 )}
               </View>
+
               {currentIndex < quiz.questions.length - 1 ? (
                 <TouchableOpacity
                   activeOpacity={0.8}
                   disabled={isSubmitting}
                   onPress={submitAttempt}
-                  style={styles.submitLink}
+                  style={styles.submitEarlyButton}
                 >
-                  <Text style={styles.submitLinkText}>
-                    {isSubmitting ? "Submitting..." : "Submit quiz"}
+                  <MaterialCommunityIcons
+                    name="send-check-outline"
+                    size={15}
+                    color={colors.textSecondary}
+                  />
+                  <Text style={styles.submitEarlyText}>
+                    {isSubmitting
+                      ? "Submitting..."
+                      : "Finish & submit quiz early"}
                   </Text>
                 </TouchableOpacity>
               ) : null}
@@ -300,32 +428,101 @@ export default function QuizAttemptScreen() {
 const makeStyles = (colors) =>
   StyleSheet.create({
     scrollContent: {
-      paddingHorizontal: 22,
+      paddingHorizontal: 20,
       paddingTop: 8,
       paddingBottom: 48,
     },
+    progressCard: {
+      marginTop: 8,
+      marginBottom: 14,
+      padding: 14,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
     progressHeader: {
       flexDirection: "row",
+      alignItems: "center",
       justifyContent: "space-between",
-      marginTop: 6,
+      gap: 8,
     },
-    progressText: {
-      color: colors.textSecondary,
+    progressPositionBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    progressPositionText: {
+      color: colors.textPrimary,
       fontSize: 12,
-      fontWeight: "700",
+      fontWeight: "800",
+    },
+    answeredPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    answeredPillText: {
+      color: colors.accent,
+      fontSize: 11.5,
+      fontWeight: "800",
     },
     progressTrack: {
-      height: 7,
+      height: 8,
       borderRadius: 999,
       backgroundColor: colors.surfaceAlt,
       overflow: "hidden",
-      marginTop: 9,
-      marginBottom: 18,
+      marginTop: 12,
+      marginBottom: 12,
     },
     progressFill: {
       height: "100%",
       borderRadius: 999,
       backgroundColor: colors.accent,
+    },
+    navPillsRow: {
+      flexDirection: "row",
+      gap: 8,
+      paddingVertical: 2,
+    },
+    navPill: {
+      minWidth: 34,
+      height: 34,
+      paddingHorizontal: 8,
+      borderRadius: 11,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    navPillAnswered: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    navPillCurrent: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    navPillText: {
+      color: colors.textMuted,
+      fontSize: 12.5,
+      fontWeight: "800",
+    },
+    navPillTextAnswered: {
+      color: colors.accent,
+    },
+    navPillTextCurrent: {
+      color: colors.buttonText,
     },
     questionCard: {
       padding: 18,
@@ -333,6 +530,29 @@ const makeStyles = (colors) =>
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.1,
+          shadowRadius: 12,
+        },
+        android: { elevation: 3 },
+      }),
+    },
+    questionMetaRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    questionBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
     },
     questionNumber: {
       color: colors.accent,
@@ -340,29 +560,49 @@ const makeStyles = (colors) =>
       fontWeight: "900",
       letterSpacing: 0.8,
     },
+    marksPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    marksPillText: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      fontWeight: "700",
+    },
     questionPrompt: {
       color: colors.textPrimary,
-      fontSize: 19,
-      lineHeight: 27,
+      fontSize: 18.5,
+      lineHeight: 26,
       fontWeight: "800",
-      marginTop: 11,
+      marginTop: 13,
+    },
+    chooseHintRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      marginTop: 9,
     },
     chooseHint: {
       color: colors.textMuted,
       fontSize: 12,
-      marginTop: 8,
+      fontWeight: "600",
     },
     optionsList: {
       gap: 10,
-      marginTop: 19,
+      marginTop: 16,
     },
     optionButton: {
-      minHeight: 54,
+      minHeight: 58,
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      paddingHorizontal: 12,
-      borderRadius: 13,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 15,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
@@ -372,32 +612,37 @@ const makeStyles = (colors) =>
       borderColor: colors.accentBorder,
     },
     optionKey: {
-      width: 30,
-      height: 30,
+      width: 34,
+      height: 34,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 10,
+      borderRadius: 11,
       backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
     },
     optionKeySelected: {
       backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
     optionKeyText: {
       color: colors.textSecondary,
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: "900",
     },
     optionKeyTextSelected: {
-      color: "#FFFFFF",
+      color: colors.buttonText,
     },
     optionText: {
       flex: 1,
       color: colors.textSecondary,
       fontSize: 14,
+      lineHeight: 20,
       fontWeight: "600",
     },
     optionTextSelected: {
       color: colors.textPrimary,
+      fontWeight: "700",
     },
     navigationRow: {
       flexDirection: "row",
@@ -407,51 +652,60 @@ const makeStyles = (colors) =>
       marginTop: 18,
     },
     secondaryButton: {
-      minHeight: 50,
+      minHeight: 52,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 7,
-      paddingHorizontal: 15,
-      borderRadius: 14,
+      paddingHorizontal: 16,
+      borderRadius: 15,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
     secondaryButtonText: {
       color: colors.textPrimary,
-      fontSize: 13,
+      fontSize: 13.5,
       fontWeight: "700",
     },
     disabledButton: {
-      opacity: 0.65,
+      opacity: 0.55,
     },
     disabledButtonText: {
       color: colors.textMuted,
     },
     primaryButton: {
-      minHeight: 50,
+      minHeight: 52,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
       flex: 1,
       paddingHorizontal: 16,
-      borderRadius: 14,
+      borderRadius: 15,
       backgroundColor: colors.accent,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 5 },
+          shadowOpacity: 0.22,
+          shadowRadius: 10,
+        },
+        android: { elevation: 3 },
+      }),
     },
     retryButton: {
       minHeight: 46,
       alignItems: "center",
       justifyContent: "center",
       marginTop: 18,
-      paddingHorizontal: 20,
+      paddingHorizontal: 22,
       borderRadius: 13,
       backgroundColor: colors.accent,
     },
     primaryButtonText: {
-      color: "#FFFFFF",
-      fontSize: 14,
+      color: colors.buttonText,
+      fontSize: 14.5,
       fontWeight: "800",
     },
     secondaryLink: {
@@ -466,35 +720,59 @@ const makeStyles = (colors) =>
       fontSize: 13,
       fontWeight: "700",
     },
-    submitLink: {
+    submitEarlyButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 7,
       alignSelf: "center",
-      padding: 12,
-      marginTop: 4,
+      marginTop: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
     },
-    submitLinkText: {
-      color: colors.textMuted,
+    submitEarlyText: {
+      color: colors.textSecondary,
       fontSize: 12,
       fontWeight: "700",
     },
     emptyCard: {
       alignItems: "center",
-      padding: 24,
-      borderRadius: 18,
+      padding: 26,
+      marginTop: 8,
+      borderRadius: 20,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+    },
+    stateIconBox: {
+      width: 58,
+      height: 58,
+      borderRadius: 18,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    errorIconBox: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
     },
     emptyTitle: {
       color: colors.textPrimary,
       fontSize: 17,
       fontWeight: "800",
-      marginTop: 12,
+      marginTop: 14,
     },
     emptyText: {
       color: colors.textSecondary,
       fontSize: 13,
       textAlign: "center",
       lineHeight: 19,
-      marginTop: 8,
+      marginTop: 7,
     },
   });

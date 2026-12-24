@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ActivityIndicator,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -18,10 +19,25 @@ import { useQuizAttemptDetail } from "../../src/hooks/useQuizzes";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 
 function formatSubmittedAt(value) {
+  if (!value) return "Submission date unavailable";
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Submission date unavailable"
-    : date.toLocaleString();
+  if (Number.isNaN(date.getTime())) {
+    return "Submission date unavailable";
+  }
+  try {
+    const datePart = date.toLocaleDateString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+    const timePart = date.toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    return `${datePart} · ${timePart}`;
+  } catch {
+    return date.toLocaleString();
+  }
 }
 
 export default function QuizResultScreen() {
@@ -74,17 +90,24 @@ export default function QuizResultScreen() {
           />
 
           {isLoading ? (
-            <View style={styles.resultCard}>
-              <ActivityIndicator size="small" color={colors.accent} />
-              <Text style={styles.resultDescription}>Loading your result...</Text>
+            <View style={styles.stateCard}>
+              <View style={styles.stateIconBox}>
+                <ActivityIndicator size="small" color={colors.accent} />
+              </View>
+              <Text style={styles.resultTitle}>Loading result</Text>
+              <Text style={styles.resultDescription}>
+                Fetching your graded quiz summary...
+              </Text>
             </View>
           ) : !attemptId || isError || !attempt ? (
-            <View style={styles.resultCard}>
-              <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={40}
-                color={colors.danger}
-              />
+            <View style={styles.stateCard}>
+              <View style={[styles.stateIconBox, styles.errorIconBox]}>
+                <MaterialCommunityIcons
+                  name="alert-circle-outline"
+                  size={32}
+                  color={colors.danger}
+                />
+              </View>
               <Text style={styles.resultTitle}>Result unavailable</Text>
               <Text style={styles.resultDescription}>{errorMessage}</Text>
               {attemptId ? (
@@ -93,7 +116,7 @@ export default function QuizResultScreen() {
                   onPress={() => {
                     void refetch();
                   }}
-                  style={styles.primaryButton}
+                  style={styles.retryButton}
                 >
                   <Text style={styles.primaryButtonText}>Try again</Text>
                 </TouchableOpacity>
@@ -101,11 +124,13 @@ export default function QuizResultScreen() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => router.replace("/quizzes")}
-                style={attemptId ? styles.secondaryButton : styles.primaryButton}
+                style={attemptId ? styles.secondaryButton : styles.retryButton}
               >
                 <Text
                   style={
-                    attemptId ? styles.secondaryButtonText : styles.primaryButtonText
+                    attemptId
+                      ? styles.secondaryButtonText
+                      : styles.primaryButtonText
                   }
                 >
                   Back to quizzes
@@ -114,68 +139,183 @@ export default function QuizResultScreen() {
             </View>
           ) : (
             <>
-              <View style={styles.resultCard}>
+              {/* Hero Score Card */}
+              <View style={styles.heroCard}>
                 <View
                   style={[
-                    styles.resultIcon,
-                    attempt.passed ? styles.passedIcon : styles.retryIcon,
+                    styles.statusTopBar,
+                    {
+                      backgroundColor: attempt.passed
+                        ? colors.accent
+                        : colors.danger,
+                    },
                   ]}
+                />
+                <LinearGradient
+                  colors={
+                    attempt.passed
+                      ? [colors.accentGradientStart, colors.accentGradientEnd]
+                      : [colors.dangerSoft, "transparent"]
+                  }
+                  style={styles.heroBody}
                 >
-                  <MaterialCommunityIcons
-                    name={attempt.passed ? "trophy-outline" : "book-open-page-variant-outline"}
-                    size={32}
-                    color={attempt.passed ? colors.accent : colors.textSecondary}
-                  />
-                </View>
-                <Text style={styles.resultTitle}>
-                  {attempt.passed ? "Well done!" : "Keep practising"}
-                </Text>
-                <Text style={styles.resultDescription}>
-                  {attempt.submittedAt
-                    ? `Submitted ${formatSubmittedAt(attempt.submittedAt)}`
-                    : "Graded and saved to your account."}
-                </Text>
-                <Text style={styles.scoreValue}>
-                  {attempt.obtainedMarks}
-                  <Text style={styles.scoreTotal}> / {attempt.totalMarks}</Text>
-                </Text>
-                <Text style={styles.scoreLabel}>marks obtained</Text>
-                <View style={styles.percentageBadge}>
-                  <Text style={styles.percentageText}>{attempt.percentage}%</Text>
-                </View>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    attempt.passed ? styles.passedBadge : styles.retryBadge,
-                  ]}
-                >
-                  <Text
+                  <View
                     style={[
-                      styles.statusText,
-                      attempt.passed ? styles.passedText : styles.retryText,
+                      styles.resultIcon,
+                      attempt.passed ? styles.passedIcon : styles.retryIcon,
                     ]}
                   >
-                    {attempt.passed ? "Passed" : "Not passed"}
+                    <MaterialCommunityIcons
+                      name={
+                        attempt.passed
+                          ? "trophy-outline"
+                          : "book-open-page-variant-outline"
+                      }
+                      size={32}
+                      color={attempt.passed ? colors.accent : colors.danger}
+                    />
+                  </View>
+
+                  <Text style={styles.resultTitle}>
+                    {attempt.passed ? "Well done!" : "Keep practising"}
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      attempt.passed ? styles.passedBadge : styles.retryBadge,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name={
+                        attempt.passed
+                          ? "check-circle-outline"
+                          : "close-circle-outline"
+                      }
+                      size={14}
+                      color={attempt.passed ? colors.accent : colors.danger}
+                    />
+                    <Text
+                      style={[
+                        styles.statusText,
+                        attempt.passed ? styles.passedText : styles.retryText,
+                      ]}
+                    >
+                      {attempt.passed ? "Passed" : "Not passed"}
+                    </Text>
+                  </View>
+
+                  <View style={styles.scoreShowcase}>
+                    <View style={styles.scoreNumbersCol}>
+                      <Text style={styles.scoreCaption}>Marks obtained</Text>
+                      <Text
+                        style={[
+                          styles.scoreValue,
+                          !attempt.passed && { color: colors.danger },
+                        ]}
+                      >
+                        {attempt.obtainedMarks}
+                        <Text style={styles.scoreTotal}>
+                          {" "}
+                          / {attempt.totalMarks}
+                        </Text>
+                      </Text>
+                      {attempt.passingPercentage > 0 ? (
+                        <Text style={styles.passMarkText}>
+                          Pass mark: {attempt.passingPercentage}%
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    <View
+                      style={[
+                        styles.percentageCircle,
+                        attempt.passed
+                          ? styles.percentageCirclePassed
+                          : styles.percentageCircleRetry,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.percentageText,
+                          attempt.passed
+                            ? styles.passedText
+                            : styles.retryText,
+                        ]}
+                      >
+                        {attempt.percentage}%
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.timestampRow}>
+                    <MaterialCommunityIcons
+                      name="clock-check-outline"
+                      size={14}
+                      color={colors.textMuted}
+                    />
+                    <Text style={styles.timestampText}>
+                      {attempt.submittedAt
+                        ? `Submitted ${formatSubmittedAt(attempt.submittedAt)}`
+                        : "Graded and saved to your account."}
+                    </Text>
+                  </View>
+                </LinearGradient>
+              </View>
+
+              {/* 3-Tile Performance Breakdown */}
+              <View style={styles.breakdownCard}>
+                <View style={styles.breakdownHeader}>
+                  <MaterialCommunityIcons
+                    name="chart-donut"
+                    size={19}
+                    color={colors.accent}
+                  />
+                  <Text style={styles.breakdownTitle}>
+                    Performance Breakdown
                   </Text>
                 </View>
+
+                <View style={styles.breakdownGrid}>
+                  <View style={[styles.breakdownTile, styles.correctTile]}>
+                    <MaterialCommunityIcons
+                      name="check-circle-outline"
+                      size={22}
+                      color={colors.accent}
+                    />
+                    <Text style={[styles.tileValue, { color: colors.accent }]}>
+                      {attempt.correctCount}
+                    </Text>
+                    <Text style={styles.tileLabel}>Correct</Text>
+                  </View>
+
+                  <View style={[styles.breakdownTile, styles.incorrectTile]}>
+                    <MaterialCommunityIcons
+                      name="close-circle-outline"
+                      size={22}
+                      color={colors.danger}
+                    />
+                    <Text style={[styles.tileValue, { color: colors.danger }]}>
+                      {attempt.incorrectCount}
+                    </Text>
+                    <Text style={styles.tileLabel}>Incorrect</Text>
+                  </View>
+
+                  <View style={[styles.breakdownTile, styles.skippedTile]}>
+                    <MaterialCommunityIcons
+                      name="minus-circle-outline"
+                      size={22}
+                      color={colors.textMuted}
+                    />
+                    <Text style={styles.tileValue}>
+                      {attempt.unansweredCount}
+                    </Text>
+                    <Text style={styles.tileLabel}>Skipped</Text>
+                  </View>
+                </View>
               </View>
 
-              <View style={styles.breakdownCard}>
-                <Text style={styles.breakdownTitle}>Answer summary</Text>
-                <View style={styles.breakdownRow}>
-                  <Text style={styles.breakdownLabel}>Correct</Text>
-                  <Text style={styles.breakdownValue}>{attempt.correctCount}</Text>
-                </View>
-                <View style={styles.breakdownRow}>
-                  <Text style={styles.breakdownLabel}>Incorrect</Text>
-                  <Text style={styles.breakdownValue}>{attempt.incorrectCount}</Text>
-                </View>
-                <View style={[styles.breakdownRow, styles.lastBreakdownRow]}>
-                  <Text style={styles.breakdownLabel}>Unanswered</Text>
-                  <Text style={styles.breakdownValue}>{attempt.unansweredCount}</Text>
-                </View>
-              </View>
-
+              {/* Actions */}
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() =>
@@ -183,15 +323,30 @@ export default function QuizResultScreen() {
                 }
                 style={styles.primaryButton}
               >
-                <Text style={styles.primaryButtonText}>Review answers</Text>
-                <MaterialCommunityIcons name="arrow-right" size={19} color="#FFFFFF" />
+                <MaterialCommunityIcons
+                  name="text-box-check-outline"
+                  size={20}
+                  color={colors.buttonText}
+                />
+                <Text style={styles.primaryButtonText}>Review Answers</Text>
+                <MaterialCommunityIcons
+                  name="arrow-right"
+                  size={19}
+                  color={colors.buttonText}
+                />
               </TouchableOpacity>
+
               <TouchableOpacity
-                activeOpacity={0.8}
+                activeOpacity={0.82}
                 onPress={() => router.replace("/quizzes/attempts")}
                 style={styles.secondaryButton}
               >
-                <Text style={styles.secondaryButtonText}>View all attempts</Text>
+                <MaterialCommunityIcons
+                  name="history"
+                  size={19}
+                  color={colors.textPrimary}
+                />
+                <Text style={styles.secondaryButtonText}>View All Attempts</Text>
               </TouchableOpacity>
             </>
           )}
@@ -204,31 +359,77 @@ export default function QuizResultScreen() {
 const makeStyles = (colors) =>
   StyleSheet.create({
     scrollContent: {
-      paddingHorizontal: 22,
+      paddingHorizontal: 20,
       paddingTop: 8,
       paddingBottom: 48,
     },
-    resultCard: {
+    stateCard: {
       alignItems: "center",
-      padding: 22,
+      padding: 26,
+      marginTop: 8,
       borderRadius: 22,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+    },
+    stateIconBox: {
+      width: 60,
+      height: 60,
+      borderRadius: 18,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      marginBottom: 14,
+    },
+    errorIconBox: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    heroCard: {
+      marginTop: 8,
+      borderRadius: 22,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      overflow: "hidden",
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.12,
+          shadowRadius: 14,
+        },
+        android: { elevation: 4 },
+      }),
+    },
+    statusTopBar: {
+      height: 4,
+      width: "100%",
+    },
+    heroBody: {
+      alignItems: "center",
+      paddingHorizontal: 20,
+      paddingTop: 22,
+      paddingBottom: 18,
     },
     resultIcon: {
       width: 64,
       height: 64,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 22,
+      borderRadius: 20,
+      borderWidth: 1,
       marginBottom: 12,
     },
     passedIcon: {
       backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
     },
     retryIcon: {
-      backgroundColor: colors.surfaceAlt,
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
     },
     resultTitle: {
       color: colors.textPrimary,
@@ -238,50 +439,28 @@ const makeStyles = (colors) =>
     },
     resultDescription: {
       color: colors.textSecondary,
-      fontSize: 12,
-      lineHeight: 18,
+      fontSize: 13,
+      lineHeight: 19,
       textAlign: "center",
-      marginTop: 8,
-    },
-    scoreValue: {
-      color: colors.accent,
-      fontSize: 42,
-      fontWeight: "900",
-      marginTop: 18,
-    },
-    scoreTotal: {
-      color: colors.textMuted,
-      fontSize: 21,
-      fontWeight: "700",
-    },
-    scoreLabel: {
-      color: colors.textMuted,
-      fontSize: 12,
-      marginTop: -3,
-    },
-    percentageBadge: {
-      marginTop: 14,
-      paddingHorizontal: 15,
-      paddingVertical: 7,
-      borderRadius: 999,
-      backgroundColor: colors.surfaceAlt,
-    },
-    percentageText: {
-      color: colors.textPrimary,
-      fontSize: 14,
-      fontWeight: "800",
+      marginTop: 7,
     },
     statusBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
       marginTop: 10,
       paddingHorizontal: 12,
-      paddingVertical: 6,
+      paddingVertical: 5,
       borderRadius: 999,
+      borderWidth: 1,
     },
     passedBadge: {
       backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
     },
     retryBadge: {
-      backgroundColor: colors.surfaceAlt,
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
     },
     statusText: {
       fontSize: 12,
@@ -291,67 +470,185 @@ const makeStyles = (colors) =>
       color: colors.accent,
     },
     retryText: {
-      color: colors.textSecondary,
+      color: colors.danger,
     },
-    breakdownCard: {
-      padding: 17,
-      marginTop: 14,
-      borderRadius: 18,
+    scoreShowcase: {
+      width: "100%",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 20,
+      padding: 15,
+      borderRadius: 16,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+    },
+    scoreNumbersCol: {
+      flex: 1,
+      paddingRight: 10,
+    },
+    scoreCaption: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+    },
+    scoreValue: {
+      color: colors.accent,
+      fontSize: 34,
+      fontWeight: "900",
+      marginTop: 2,
+    },
+    scoreTotal: {
+      color: colors.textMuted,
+      fontSize: 19,
+      fontWeight: "700",
+    },
+    passMarkText: {
+      color: colors.textSecondary,
+      fontSize: 11.5,
+      fontWeight: "600",
+      marginTop: 2,
+    },
+    percentageCircle: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 2,
+    },
+    percentageCirclePassed: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    percentageCircleRetry: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    percentageText: {
+      fontSize: 17,
+      fontWeight: "900",
+    },
+    timestampRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginTop: 14,
+    },
+    timestampText: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      fontWeight: "600",
+      textAlign: "center",
+    },
+    breakdownCard: {
+      padding: 16,
+      marginTop: 14,
+      borderRadius: 20,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    breakdownHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 13,
     },
     breakdownTitle: {
       color: colors.textPrimary,
       fontSize: 15,
       fontWeight: "800",
-      marginBottom: 7,
     },
-    breakdownRow: {
+    breakdownGrid: {
       flexDirection: "row",
-      justifyContent: "space-between",
-      paddingVertical: 10,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.cardBorder,
+      gap: 10,
     },
-    lastBreakdownRow: {
-      borderBottomWidth: 0,
+    breakdownTile: {
+      flex: 1,
+      alignItems: "center",
+      paddingVertical: 14,
+      paddingHorizontal: 8,
+      borderRadius: 15,
+      borderWidth: 1,
     },
-    breakdownLabel: {
-      color: colors.textSecondary,
-      fontSize: 13,
+    correctTile: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
     },
-    breakdownValue: {
+    incorrectTile: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    skippedTile: {
+      backgroundColor: colors.surfaceAlt,
+      borderColor: colors.cardBorder,
+    },
+    tileValue: {
       color: colors.textPrimary,
-      fontSize: 13,
-      fontWeight: "800",
+      fontSize: 22,
+      fontWeight: "900",
+      marginTop: 6,
+    },
+    tileLabel: {
+      color: colors.textSecondary,
+      fontSize: 11.5,
+      fontWeight: "700",
+      marginTop: 2,
     },
     primaryButton: {
-      minHeight: 52,
+      minHeight: 54,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 9,
       marginTop: 18,
       paddingHorizontal: 18,
-      borderRadius: 15,
+      borderRadius: 16,
+      backgroundColor: colors.accent,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.24,
+          shadowRadius: 12,
+        },
+        android: { elevation: 4 },
+      }),
+    },
+    retryButton: {
+      minHeight: 48,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 18,
+      paddingHorizontal: 22,
+      borderRadius: 14,
       backgroundColor: colors.accent,
     },
     primaryButtonText: {
-      color: "#FFFFFF",
+      color: colors.buttonText,
       fontSize: 15,
       fontWeight: "800",
     },
     secondaryButton: {
-      minHeight: 48,
+      minHeight: 50,
+      flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      marginTop: 6,
+      gap: 8,
+      marginTop: 10,
       paddingHorizontal: 18,
+      borderRadius: 15,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
     },
     secondaryButtonText: {
-      color: colors.textSecondary,
-      fontSize: 13,
-      fontWeight: "700",
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: "800",
     },
   });

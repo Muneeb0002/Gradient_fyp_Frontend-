@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ActivityIndicator,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -18,10 +19,25 @@ import { useQuizAttemptDetail } from "../../../src/hooks/useQuizzes";
 import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 
 function formatSubmittedAt(value) {
+  if (!value) return "Submission date unavailable";
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Submission date unavailable"
-    : date.toLocaleString();
+  if (Number.isNaN(date.getTime())) {
+    return "Submission date unavailable";
+  }
+  try {
+    const datePart = date.toLocaleDateString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+    const timePart = date.toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    return `${datePart} · ${timePart}`;
+  } catch {
+    return date.toLocaleString();
+  }
 }
 
 export default function QuizAttemptReviewScreen() {
@@ -45,10 +61,6 @@ export default function QuizAttemptReviewScreen() {
     : isError
       ? getApiErrorMessage(error, "The attempt review could not be loaded.")
       : "This quiz attempt could not be found.";
-
-  const subjectTopicLine = attempt
-    ? [attempt.subject, attempt.topic].filter(Boolean).join(" · ")
-    : "";
 
   return (
     <LinearGradient
@@ -79,16 +91,23 @@ export default function QuizAttemptReviewScreen() {
 
           {isLoading ? (
             <View style={styles.stateCard}>
-              <ActivityIndicator size="small" color={colors.accent} />
-              <Text style={styles.stateText}>Loading your attempt...</Text>
+              <View style={styles.stateIconBox}>
+                <ActivityIndicator size="small" color={colors.accent} />
+              </View>
+              <Text style={styles.stateTitle}>Loading review</Text>
+              <Text style={styles.stateText}>
+                Fetching your answer breakdown...
+              </Text>
             </View>
           ) : !attemptId || isError || !attempt ? (
             <View style={styles.stateCard}>
-              <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={38}
-                color={colors.danger}
-              />
+              <View style={[styles.stateIconBox, styles.errorIconBox]}>
+                <MaterialCommunityIcons
+                  name="alert-circle-outline"
+                  size={32}
+                  color={colors.danger}
+                />
+              </View>
               <Text style={styles.stateTitle}>Review unavailable</Text>
               <Text style={styles.stateText}>{errorMessage}</Text>
               {attemptId ? (
@@ -105,47 +124,159 @@ export default function QuizAttemptReviewScreen() {
             </View>
           ) : (
             <>
+              {/* Hero Attempt Summary Card */}
               <View style={styles.summaryCard}>
-                <View style={styles.scoreRow}>
-                  <View style={styles.titleWrap}>
-                    <Text style={styles.quizTitle}>{attempt.quizTitle}</Text>
-                    {subjectTopicLine ? (
-                      <Text style={styles.topicText}>{subjectTopicLine}</Text>
+                <View
+                  style={[
+                    styles.summaryTopBar,
+                    {
+                      backgroundColor: attempt.passed
+                        ? colors.accent
+                        : colors.danger,
+                    },
+                  ]}
+                />
+                <View style={styles.summaryBody}>
+                  <View style={styles.badgesRow}>
+                    {attempt.subject ? (
+                      <View style={styles.subjectBadge}>
+                        <MaterialCommunityIcons
+                          name="book-outline"
+                          size={12}
+                          color={colors.accent}
+                        />
+                        <Text style={styles.subjectBadgeText}>
+                          {attempt.subject}
+                        </Text>
+                      </View>
                     ) : null}
-                  </View>
-                  <View
-                    style={[
-                      styles.statusBadge,
-                      attempt.passed ? styles.passedBadge : styles.retryBadge,
-                    ]}
-                  >
-                    <Text
+                    {attempt.topic ? (
+                      <View style={styles.topicBadge}>
+                        <Text style={styles.topicBadgeText} numberOfLines={1}>
+                          {attempt.topic}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View
                       style={[
-                        styles.statusText,
-                        attempt.passed ? styles.passedText : styles.retryText,
+                        styles.statusBadge,
+                        attempt.passed ? styles.passedBadge : styles.retryBadge,
                       ]}
                     >
-                      {attempt.passed ? "Passed" : "Not passed"}
+                      <MaterialCommunityIcons
+                        name={
+                          attempt.passed
+                            ? "check-circle-outline"
+                            : "close-circle-outline"
+                        }
+                        size={12}
+                        color={attempt.passed ? colors.accent : colors.danger}
+                      />
+                      <Text
+                        style={[
+                          styles.statusText,
+                          attempt.passed ? styles.passedText : styles.retryText,
+                        ]}
+                      >
+                        {attempt.passed ? "Passed" : "Not passed"}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.scoreRow}>
+                    <View style={styles.scoreLeft}>
+                      <Text style={styles.scoreCaption}>Score achieved</Text>
+                      <View style={styles.scoreValueRow}>
+                        <Text
+                          style={[
+                            styles.scoreValue,
+                            !attempt.passed && { color: colors.danger },
+                          ]}
+                        >
+                          {attempt.obtainedMarks}
+                        </Text>
+                        <Text style={styles.scoreDivider}>
+                          / {attempt.totalMarks}
+                        </Text>
+                      </View>
+                    </View>
+                    <View
+                      style={[
+                        styles.percentCircle,
+                        attempt.passed
+                          ? styles.percentCirclePassed
+                          : styles.percentCircleRetry,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.percentCircleText,
+                          attempt.passed ? styles.passedText : styles.retryText,
+                        ]}
+                      >
+                        {attempt.percentage}%
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.countsRow}>
+                    <View style={[styles.countChip, styles.correctChip]}>
+                      <MaterialCommunityIcons
+                        name="check-circle-outline"
+                        size={13}
+                        color={colors.accent}
+                      />
+                      <Text style={[styles.countChipText, styles.passedText]}>
+                        Correct: {attempt.correctCount}
+                      </Text>
+                    </View>
+                    <View style={[styles.countChip, styles.incorrectChip]}>
+                      <MaterialCommunityIcons
+                        name="close-circle-outline"
+                        size={13}
+                        color={colors.danger}
+                      />
+                      <Text style={[styles.countChipText, styles.retryText]}>
+                        Incorrect: {attempt.incorrectCount}
+                      </Text>
+                    </View>
+                    <View style={styles.countChip}>
+                      <MaterialCommunityIcons
+                        name="minus-circle-outline"
+                        size={13}
+                        color={colors.textMuted}
+                      />
+                      <Text style={styles.countChipText}>
+                        Unanswered: {attempt.unansweredCount}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.timestampFooter}>
+                    <MaterialCommunityIcons
+                      name="clock-check-outline"
+                      size={14}
+                      color={colors.textMuted}
+                    />
+                    <Text style={styles.dateText}>
+                      Submitted {formatSubmittedAt(attempt.submittedAt)}
                     </Text>
                   </View>
                 </View>
-                <View style={styles.scoreDetails}>
-                  <Text style={styles.scoreValue}>
-                    {attempt.obtainedMarks}/{attempt.totalMarks}
-                    <Text style={styles.percentageText}> · {attempt.percentage}%</Text>
-                  </Text>
-                  <Text style={styles.dateText}>
-                    Submitted {formatSubmittedAt(attempt.submittedAt)}
-                  </Text>
-                </View>
-                <View style={styles.countsRow}>
-                  <Text style={styles.countText}>Correct {attempt.correctCount}</Text>
-                  <Text style={styles.countText}>Incorrect {attempt.incorrectCount}</Text>
-                  <Text style={styles.countText}>Unanswered {attempt.unansweredCount}</Text>
-                </View>
               </View>
 
-              <Text style={styles.sectionTitle}>Answer review</Text>
+              {/* Answer Review Section */}
+              <View style={styles.sectionHeaderRow}>
+                <MaterialCommunityIcons
+                  name="format-list-checks"
+                  size={20}
+                  color={colors.accent}
+                />
+                <Text style={styles.sectionTitle}>
+                  Question-by-Question Review
+                </Text>
+              </View>
+
               <View style={styles.questionList}>
                 {attempt.questions.map((answer, index) => {
                   const wasAnswered = Boolean(answer.selectedOption);
@@ -154,6 +285,11 @@ export default function QuizAttemptReviewScreen() {
                     : answer.isCorrect
                       ? "Correct"
                       : "Incorrect";
+                  const statusIcon = !wasAnswered
+                    ? "minus-circle-outline"
+                    : answer.isCorrect
+                      ? "check-circle-outline"
+                      : "close-circle-outline";
                   const statusColor = !wasAnswered
                     ? colors.textMuted
                     : answer.isCorrect
@@ -164,65 +300,122 @@ export default function QuizAttemptReviewScreen() {
                     : answer.isCorrect
                       ? colors.accentSoft
                       : colors.dangerSoft;
+                  const statusBorder = !wasAnswered
+                    ? colors.cardBorder
+                    : answer.isCorrect
+                      ? colors.accentBorder
+                      : colors.dangerBorder;
 
                   return (
                     <View key={answer.questionId} style={styles.questionCard}>
                       <View style={styles.questionHeader}>
-                        <Text style={styles.questionNumber}>QUESTION {index + 1}</Text>
-                        <View style={[styles.answerStatus, { backgroundColor: statusBackground }]}>
-                          <Text style={[styles.answerStatusText, { color: statusColor }]}>
-                            {statusLabel}
+                        <View style={styles.questionBadge}>
+                          <Text style={styles.questionNumber}>
+                            QUESTION {index + 1}
                           </Text>
                         </View>
+                        <View style={styles.headerRightPills}>
+                          <View style={styles.marksPill}>
+                            <Text style={styles.marksPillText}>
+                              {answer.awardedMarks}/{answer.marks}
+                            </Text>
+                          </View>
+                          <View
+                            style={[
+                              styles.answerStatus,
+                              {
+                                backgroundColor: statusBackground,
+                                borderColor: statusBorder,
+                              },
+                            ]}
+                          >
+                            <MaterialCommunityIcons
+                              name={statusIcon}
+                              size={12}
+                              color={statusColor}
+                            />
+                            <Text
+                              style={[
+                                styles.answerStatusText,
+                                { color: statusColor },
+                              ]}
+                            >
+                              {statusLabel}
+                            </Text>
+                          </View>
+                        </View>
                       </View>
+
                       <Text style={styles.questionPrompt}>{answer.prompt}</Text>
+
                       <View style={styles.optionsList}>
                         {answer.options.map((option) => {
                           const isSelected = answer.selectedOption === option.key;
                           const isCorrect = answer.correctOption === option.key;
-                          const optionStyle = isCorrect
-                            ? styles.correctOption
-                            : isSelected
-                              ? styles.incorrectOption
-                              : null;
-                          const optionTextStyle = isCorrect
-                            ? styles.correctOptionText
-                            : isSelected
-                              ? styles.incorrectOptionText
-                              : null;
+                          const isWrongSelection = isSelected && !isCorrect;
 
                           return (
                             <View
                               key={option.key}
-                              style={[styles.optionRow, optionStyle]}
+                              style={[
+                                styles.optionRow,
+                                isCorrect && styles.correctOption,
+                                isWrongSelection && styles.incorrectOption,
+                              ]}
                             >
-                              <Text style={[styles.optionKey, optionTextStyle]}>
-                                {option.key}
-                              </Text>
-                              <Text style={[styles.optionText, optionTextStyle]}>
+                              <View
+                                style={[
+                                  styles.optionKeyBox,
+                                  isCorrect && styles.correctKeyBox,
+                                  isWrongSelection && styles.incorrectKeyBox,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.optionKey,
+                                    isCorrect && styles.correctKeyText,
+                                    isWrongSelection && styles.incorrectKeyText,
+                                  ]}
+                                >
+                                  {option.key}
+                                </Text>
+                              </View>
+                              <Text
+                                style={[
+                                  styles.optionText,
+                                  isCorrect && styles.correctOptionText,
+                                  isWrongSelection && styles.incorrectOptionText,
+                                ]}
+                              >
                                 {option.text}
                               </Text>
                               {isCorrect ? (
-                                <MaterialCommunityIcons
-                                  name="check-circle"
-                                  size={18}
-                                  color={colors.accent}
-                                />
-                              ) : isSelected ? (
-                                <MaterialCommunityIcons
-                                  name="close-circle"
-                                  size={18}
-                                  color={colors.danger}
-                                />
+                                <View style={styles.optionTagCorrect}>
+                                  <Text style={styles.optionTagCorrectText}>
+                                    Correct
+                                  </Text>
+                                  <MaterialCommunityIcons
+                                    name="check-circle"
+                                    size={15}
+                                    color={colors.accent}
+                                  />
+                                </View>
+                              ) : isWrongSelection ? (
+                                <View style={styles.optionTagWrong}>
+                                  <Text style={styles.optionTagWrongText}>
+                                    Your pick
+                                  </Text>
+                                  <MaterialCommunityIcons
+                                    name="close-circle"
+                                    size={15}
+                                    color={colors.danger}
+                                  />
+                                </View>
                               ) : null}
                             </View>
                           );
                         })}
                       </View>
-                      <Text style={styles.marksText}>
-                        {answer.awardedMarks} / {answer.marks}{" "}
-                        {answer.marks === 1 ? "mark" : "marks"}
-                      </Text>
                     </View>
                   );
                 })}
@@ -238,49 +431,90 @@ export default function QuizAttemptReviewScreen() {
 const makeStyles = (colors) =>
   StyleSheet.create({
     scrollContent: {
-      paddingHorizontal: 22,
+      paddingHorizontal: 20,
       paddingTop: 8,
       paddingBottom: 48,
     },
     summaryCard: {
-      padding: 16,
-      borderRadius: 18,
+      marginTop: 8,
+      borderRadius: 20,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      overflow: "hidden",
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.1,
+          shadowRadius: 12,
+        },
+        android: { elevation: 3 },
+      }),
     },
-    scoreRow: {
+    summaryTopBar: {
+      height: 4,
+      width: "100%",
+    },
+    summaryBody: {
+      padding: 17,
+    },
+    badgesRow: {
       flexDirection: "row",
-      alignItems: "flex-start",
-      justifyContent: "space-between",
-      gap: 10,
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 7,
+      marginBottom: 14,
     },
-    titleWrap: {
-      flex: 1,
+    subjectBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
     },
-    quizTitle: {
-      color: colors.textPrimary,
-      fontSize: 17,
+    subjectBadgeText: {
+      color: colors.accent,
+      fontSize: 11,
       fontWeight: "800",
     },
-    topicText: {
+    topicBadge: {
+      maxWidth: "100%",
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    topicBadgeText: {
       color: colors.textSecondary,
-      fontSize: 12,
-      marginTop: 4,
+      fontSize: 11,
+      fontWeight: "700",
     },
     statusBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
       paddingHorizontal: 9,
       paddingVertical: 5,
       borderRadius: 999,
+      borderWidth: 1,
     },
     passedBadge: {
       backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
     },
     retryBadge: {
       backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
     },
     statusText: {
-      fontSize: 10,
+      fontSize: 10.5,
       fontWeight: "800",
     },
     passedText: {
@@ -289,48 +523,113 @@ const makeStyles = (colors) =>
     retryText: {
       color: colors.danger,
     },
-    scoreDetails: {
-      paddingTop: 13,
-      marginTop: 12,
-      borderTopWidth: 1,
-      borderTopColor: colors.cardBorder,
+    scoreRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    scoreLeft: {
+      flex: 1,
+      paddingRight: 10,
+    },
+    scoreCaption: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+    },
+    scoreValueRow: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 6,
+      marginTop: 2,
     },
     scoreValue: {
-      color: colors.textPrimary,
-      fontSize: 18,
+      color: colors.accent,
+      fontSize: 36,
       fontWeight: "900",
     },
-    percentageText: {
-      color: colors.accent,
-      fontSize: 14,
-      fontWeight: "800",
-    },
-    dateText: {
+    scoreDivider: {
       color: colors.textMuted,
-      fontSize: 11,
-      marginTop: 5,
+      fontSize: 20,
+      fontWeight: "700",
+    },
+    percentCircle: {
+      width: 68,
+      height: 68,
+      borderRadius: 34,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 2,
+    },
+    percentCirclePassed: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    percentCircleRetry: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    percentCircleText: {
+      fontSize: 16,
+      fontWeight: "900",
     },
     countsRow: {
       flexDirection: "row",
       flexWrap: "wrap",
       gap: 8,
-      marginTop: 13,
+      marginTop: 14,
     },
-    countText: {
-      color: colors.textSecondary,
-      fontSize: 10,
-      fontWeight: "700",
-      paddingHorizontal: 8,
-      paddingVertical: 6,
+    countChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
       borderRadius: 999,
       backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    correctChip: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    incorrectChip: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    countChipText: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      fontWeight: "800",
+    },
+    timestampFooter: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginTop: 13,
+      paddingTop: 11,
+      borderTopWidth: 1,
+      borderTopColor: colors.rowDivider,
+    },
+    dateText: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      fontWeight: "600",
+    },
+    sectionHeaderRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginTop: 24,
+      marginBottom: 12,
     },
     sectionTitle: {
       color: colors.textPrimary,
-      fontSize: 17,
+      fontSize: 16.5,
       fontWeight: "800",
-      marginTop: 23,
-      marginBottom: 12,
     },
     questionList: {
       gap: 12,
@@ -348,19 +647,49 @@ const makeStyles = (colors) =>
       justifyContent: "space-between",
       gap: 8,
     },
+    questionBadge: {
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
     questionNumber: {
       color: colors.accent,
       fontSize: 10,
       fontWeight: "900",
-      letterSpacing: 0.8,
+      letterSpacing: 0.7,
     },
-    answerStatus: {
+    headerRightPills: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    marksPill: {
       paddingHorizontal: 8,
       paddingVertical: 4,
       borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    marksPillText: {
+      color: colors.textSecondary,
+      fontSize: 10.5,
+      fontWeight: "800",
+    },
+    answerStatus: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
     },
     answerStatusText: {
-      fontSize: 10,
+      fontSize: 10.5,
       fontWeight: "800",
     },
     questionPrompt: {
@@ -368,20 +697,20 @@ const makeStyles = (colors) =>
       fontSize: 15,
       fontWeight: "700",
       lineHeight: 22,
-      marginTop: 10,
+      marginTop: 12,
     },
     optionsList: {
       gap: 8,
       marginTop: 13,
     },
     optionRow: {
-      minHeight: 40,
+      minHeight: 46,
       flexDirection: "row",
       alignItems: "center",
       gap: 9,
       paddingVertical: 8,
       paddingHorizontal: 10,
-      borderRadius: 10,
+      borderRadius: 12,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
@@ -394,15 +723,40 @@ const makeStyles = (colors) =>
       backgroundColor: colors.dangerSoft,
       borderColor: colors.dangerBorder,
     },
+    optionKeyBox: {
+      width: 28,
+      height: 28,
+      borderRadius: 9,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    correctKeyBox: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    incorrectKeyBox: {
+      backgroundColor: colors.danger,
+      borderColor: colors.danger,
+    },
     optionKey: {
       color: colors.textMuted,
       fontSize: 12,
       fontWeight: "900",
     },
+    correctKeyText: {
+      color: colors.buttonText,
+    },
+    incorrectKeyText: {
+      color: colors.buttonText,
+    },
     optionText: {
       flex: 1,
       color: colors.textSecondary,
       fontSize: 13,
+      lineHeight: 18,
     },
     correctOptionText: {
       color: colors.accent,
@@ -412,46 +766,76 @@ const makeStyles = (colors) =>
       color: colors.danger,
       fontWeight: "700",
     },
-    marksText: {
-      color: colors.textMuted,
-      fontSize: 11,
-      fontWeight: "700",
-      textAlign: "right",
-      marginTop: 10,
+    optionTagCorrect: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingLeft: 4,
+    },
+    optionTagCorrectText: {
+      color: colors.accent,
+      fontSize: 10,
+      fontWeight: "800",
+    },
+    optionTagWrong: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingLeft: 4,
+    },
+    optionTagWrongText: {
+      color: colors.danger,
+      fontSize: 10,
+      fontWeight: "800",
     },
     stateCard: {
       alignItems: "center",
-      padding: 24,
-      borderRadius: 18,
+      padding: 26,
+      marginTop: 8,
+      borderRadius: 20,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+    },
+    stateIconBox: {
+      width: 60,
+      height: 60,
+      borderRadius: 18,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    errorIconBox: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
     },
     stateTitle: {
       color: colors.textPrimary,
       fontSize: 17,
       fontWeight: "800",
       textAlign: "center",
-      marginTop: 11,
+      marginTop: 14,
     },
     stateText: {
       color: colors.textSecondary,
       fontSize: 13,
       lineHeight: 19,
       textAlign: "center",
-      marginTop: 8,
+      marginTop: 7,
     },
     retryButton: {
       minHeight: 46,
       alignItems: "center",
       justifyContent: "center",
       marginTop: 18,
-      paddingHorizontal: 20,
+      paddingHorizontal: 22,
       borderRadius: 13,
       backgroundColor: colors.accent,
     },
     retryButtonText: {
-      color: "#FFFFFF",
+      color: colors.buttonText,
       fontSize: 14,
       fontWeight: "800",
     },

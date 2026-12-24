@@ -147,17 +147,38 @@ function computeAveragePercentage(item) {
       item?.avgPercentage ??
       item?.percentage ??
       item?.average_score ??
-      item?.averageScore,
+      item?.averageScore ??
+      item?.avg_score ??
+      item?.avgScore ??
+      item?.score_percentage ??
+      item?.scorePercentage ??
+      item?.accuracy ??
+      item?.average ??
+      item?.mean_percentage,
     null
   );
   if (explicit !== null) return Math.round(explicit);
 
   const awarded = toFiniteNumber(
-    item?.marks_awarded ?? item?.marksAwarded ?? item?.total_awarded,
+    item?.marks_awarded ??
+      item?.marksAwarded ??
+      item?.total_awarded ??
+      item?.total_marks_awarded ??
+      item?.totalMarksAwarded ??
+      item?.obtained_marks ??
+      item?.obtainedMarks,
     null
   );
   const available = toFiniteNumber(
-    item?.marks_available ?? item?.marksAvailable ?? item?.total_available,
+    item?.marks_available ??
+      item?.marksAvailable ??
+      item?.total_available ??
+      item?.total_marks_available ??
+      item?.totalMarksAvailable ??
+      item?.total_marks ??
+      item?.totalMarks ??
+      item?.max_marks ??
+      item?.maxMarks,
     null
   );
   if (awarded !== null && available !== null && available > 0) {
@@ -183,7 +204,18 @@ function normalizeSubjectSummaries(raw) {
       const subject = String(item.subject ?? key ?? "").trim();
       if (!subject) return null;
       const count = toFiniteNumber(
-        item.count ?? item.total_assessments ?? item.total ?? item.assessments,
+        item.count ??
+          item.total_assessments ??
+          item.total ??
+          item.assessments ??
+          item.assessment_count ??
+          item.assessments_count ??
+          item.assessmentCount ??
+          item.attempts ??
+          item.attempt_count ??
+          item.attemptCount ??
+          item.num_assessments ??
+          item.evaluated_count,
         0
       );
       return {
@@ -191,11 +223,25 @@ function normalizeSubjectSummaries(raw) {
         count: count ?? 0,
         average_percentage: computeAveragePercentage(item),
         marks_awarded: toFiniteNumber(
-          item.marks_awarded ?? item.marksAwarded ?? item.total_awarded,
+          item.marks_awarded ??
+            item.marksAwarded ??
+            item.total_awarded ??
+            item.total_marks_awarded ??
+            item.totalMarksAwarded ??
+            item.obtained_marks ??
+            item.obtainedMarks,
           null
         ),
         marks_available: toFiniteNumber(
-          item.marks_available ?? item.marksAvailable ?? item.total_available,
+          item.marks_available ??
+            item.marksAvailable ??
+            item.total_available ??
+            item.total_marks_available ??
+            item.totalMarksAvailable ??
+            item.total_marks ??
+            item.totalMarks ??
+            item.max_marks ??
+            item.maxMarks,
           null
         ),
       };
@@ -296,7 +342,10 @@ export function normalizeProgress(raw) {
     raw.total_assessments ??
       raw.totalAssessments ??
       raw.total_count ??
-      raw.total,
+      raw.total ??
+      raw.assessment_count ??
+      raw.assessments_count ??
+      raw.count,
     0
   );
 

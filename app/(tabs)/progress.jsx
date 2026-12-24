@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -44,6 +45,22 @@ function clampPercentage(value) {
   return Math.min(100, Math.max(0, Math.round(value)));
 }
 
+const SUBJECT_ICONS = {
+  history: "book-open-page-variant",
+  geography: "earth",
+  economics: "chart-line",
+  islamiat: "star-crescent",
+  physics: "atom",
+  math: "calculator-variant",
+};
+
+function getSubjectIcon(subject) {
+  const key = String(subject ?? "").trim().toLowerCase();
+  return SUBJECT_ICONS[key] || "book-outline";
+}
+
+const HIDDEN_SUMMARY_SUBJECTS = new Set(["islamiat", "physics"]);
+
 export default function ProgressScreen() {
   const router = useRouter();
   const colors = useThemeStore((s) => s.colors);
@@ -54,6 +71,15 @@ export default function ProgressScreen() {
 
   const progressQuery = useAssessmentProgress(selectedSubject);
   const historyQuery = useAssessmentHistory(selectedSubject);
+  const { refetch: refetchProgress } = progressQuery;
+  const { refetch: refetchHistory } = historyQuery;
+
+  useFocusEffect(
+    useCallback(() => {
+      void refetchProgress();
+      void refetchHistory();
+    }, [refetchProgress, refetchHistory])
+  );
 
   const progress = progressQuery.data;
   const assessments = useMemo(
@@ -91,16 +117,97 @@ export default function ProgressScreen() {
     return null;
   }, [progressAvg, assessments]);
 
-  const subjectSummaries = useMemo(
-    () => progress?.subject_summaries ?? [],
-    [progress?.subject_summaries]
-  );
+  const subjectSummaries = useMemo(() => {
+    const activeFilter = selectedSubject.trim().toLowerCase();
+    const historyBySubject = new Map();
+
+    for (const item of assessments) {
+      const rawSubject = String(item?.subject ?? "").trim();
+      const key = rawSubject.toLowerCase();
+      if (!key || HIDDEN_SUMMARY_SUBJECTS.has(key)) continue;
+      if (activeFilter && key !== activeFilter) continue;
+
+      const existing = historyBySubject.get(key) ?? {
+        subject: rawSubject,
+        count: 0,
+        marks_awarded: 0,
+        marks_available: 0,
+        percentageSum: 0,
+      };
+      existing.count += 1;
+      existing.marks_awarded += Number(item?.marks_awarded ?? 0);
+      existing.marks_available += Number(item?.marks_available ?? 0);
+      existing.percentageSum += Number(item?.percentage ?? 0);
+      historyBySubject.set(key, existing);
+    }
+
+    const getHistoryStats = (entry) => ({
+      subject: entry.subject,
+      count: entry.count,
+      marks_awarded: entry.marks_available > 0 ? entry.marks_awarded : null,
+      marks_available: entry.marks_available > 0 ? entry.marks_available : null,
+      average_percentage:
+        entry.marks_available > 0
+          ? Math.round((entry.marks_awarded / entry.marks_available) * 100)
+          : entry.count > 0
+            ? Math.round(entry.percentageSum / entry.count)
+            : null,
+    });
+
+    const merged = [];
+    const seen = new Set();
+
+    for (const item of progress?.subject_summaries ?? []) {
+      const key = String(item?.subject ?? "").trim().toLowerCase();
+      if (!key || HIDDEN_SUMMARY_SUBJECTS.has(key)) continue;
+      if (activeFilter && key !== activeFilter) continue;
+
+      seen.add(key);
+      const historyEntry = historyBySubject.get(key);
+      const historyStats = historyEntry ? getHistoryStats(historyEntry) : null;
+      const apiCount = Number(item?.count ?? 0);
+      const useHistoryMarks =
+        historyStats &&
+        historyStats.marks_available > 0 &&
+        (item?.marks_available === null ||
+          item?.marks_available === undefined ||
+          item.marks_available === 0);
+
+      merged.push({
+        ...item,
+        count: historyStats ? Math.max(apiCount, historyStats.count) : apiCount,
+        marks_awarded: useHistoryMarks
+          ? historyStats.marks_awarded
+          : item?.marks_awarded ?? null,
+        marks_available: useHistoryMarks
+          ? historyStats.marks_available
+          : item?.marks_available ?? null,
+        average_percentage:
+          item?.average_percentage !== null &&
+          item?.average_percentage !== undefined &&
+          !(apiCount === 0 && historyStats && historyStats.count > 0)
+            ? item.average_percentage
+            : historyStats?.average_percentage ?? null,
+      });
+    }
+
+    for (const [key, entry] of historyBySubject.entries()) {
+      if (seen.has(key)) continue;
+      merged.push(getHistoryStats(entry));
+    }
+
+    return merged;
+  }, [progress?.subject_summaries, assessments, selectedSubject]);
+
   const practicePriorities = progress?.practice_priorities ?? [];
   const skillProgress = progress?.skill_progress ?? [];
 
   const subjectsCount = useMemo(() => {
-    if (subjectSummaries.length > 0) {
-      return subjectSummaries.length;
+    const activeFromSummaries = subjectSummaries.filter(
+      (item) => Number(item?.count ?? 0) > 0
+    ).length;
+    if (activeFromSummaries > 0) {
+      return activeFromSummaries;
     }
     const unique = new Set(
       assessments.map((item) => item.subject?.trim().toLowerCase()).filter(Boolean)
@@ -118,6 +225,16 @@ export default function ProgressScreen() {
     subjectSummaries.length === 0 &&
     practicePriorities.length === 0 &&
     skillProgress.length === 0;
+
+  const isAvgLow = averagePercentage !== null && averagePercentage < 50;
+  const modalMetaLine = selectedAssessment
+    ? [
+        formatLabel(selectedAssessment.subject),
+        formatDate(selectedAssessment.created_at),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
 
   const handleRefresh = () => {
     void progressQuery.refetch();
@@ -147,41 +264,41 @@ export default function ProgressScreen() {
             <View style={styles.headerCopy}>
               <Text style={styles.title}>Your Progress</Text>
               <Text style={styles.subtitle}>
-                AI assessment insights & history
+                Assessment analytics & history
               </Text>
             </View>
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => router.push("/assessments")}
-              style={styles.evaluatePill}
+              style={styles.evaluateBtn}
             >
               <MaterialCommunityIcons
                 name="file-check-outline"
                 size={16}
-                color={colors.accent}
+                color={colors.buttonText}
               />
-              <Text style={styles.evaluatePillText}>Evaluate</Text>
+              <Text style={styles.evaluateBtnText}>Evaluate</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Subject Filter Chips */}
+          {/* Subject Filter Bar */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRow}
           >
             <TouchableOpacity
-              activeOpacity={0.8}
+              activeOpacity={0.78}
               onPress={() => setSelectedSubject("")}
               style={[
-                styles.filterChip,
-                !selectedSubject && styles.filterChipSelected,
+                styles.filterTab,
+                !selectedSubject && styles.filterTabSelected,
               ]}
             >
               <Text
                 style={[
-                  styles.filterChipText,
-                  !selectedSubject && styles.filterChipTextSelected,
+                  styles.filterTabText,
+                  !selectedSubject && styles.filterTabTextSelected,
                 ]}
               >
                 All
@@ -192,21 +309,21 @@ export default function ProgressScreen() {
               return (
                 <TouchableOpacity
                   key={item.value}
-                  activeOpacity={0.8}
+                  activeOpacity={0.78}
                   onPress={() =>
                     setSelectedSubject((prev) =>
                       prev === item.value ? "" : item.value
                     )
                   }
                   style={[
-                    styles.filterChip,
-                    selected && styles.filterChipSelected,
+                    styles.filterTab,
+                    selected && styles.filterTabSelected,
                   ]}
                 >
                   <Text
                     style={[
-                      styles.filterChipText,
-                      selected && styles.filterChipTextSelected,
+                      styles.filterTabText,
+                      selected && styles.filterTabTextSelected,
                     ]}
                   >
                     {item.label}
@@ -219,17 +336,24 @@ export default function ProgressScreen() {
           {/* Loading State */}
           {isInitialLoading ? (
             <View style={styles.stateCard}>
-              <ActivityIndicator size="small" color={colors.accent} />
-              <Text style={styles.stateText}>Loading your progress...</Text>
+              <View style={styles.stateIconBox}>
+                <ActivityIndicator size="small" color={colors.accent} />
+              </View>
+              <Text style={styles.stateTitle}>Loading progress</Text>
+              <Text style={styles.stateText}>
+                Fetching your assessment history and scores...
+              </Text>
             </View>
           ) : bothFailed ? (
             /* Both Queries Failed */
             <View style={styles.stateCard}>
-              <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={38}
-                color={colors.danger}
-              />
+              <View style={[styles.stateIconBox, styles.stateIconDanger]}>
+                <MaterialCommunityIcons
+                  name="alert-circle-outline"
+                  size={28}
+                  color={colors.danger}
+                />
+              </View>
               <Text style={styles.stateTitle}>Progress unavailable</Text>
               <Text style={styles.stateText}>
                 {getApiErrorMessage(
@@ -248,10 +372,10 @@ export default function ProgressScreen() {
           ) : isEmpty ? (
             /* Empty State */
             <View style={styles.stateCard}>
-              <View style={styles.emptyIconWrap}>
+              <View style={[styles.stateIconBox, styles.stateIconAccent]}>
                 <MaterialCommunityIcons
                   name="chart-timeline"
-                  size={40}
+                  size={28}
                   color={colors.accent}
                 />
               </View>
@@ -267,7 +391,7 @@ export default function ProgressScreen() {
               </Text>
               {selectedSubject ? (
                 <TouchableOpacity
-                  activeOpacity={0.85}
+                  activeOpacity={0.82}
                   onPress={() => setSelectedSubject("")}
                   style={styles.secondaryButton}
                 >
@@ -283,7 +407,7 @@ export default function ProgressScreen() {
               >
                 <MaterialCommunityIcons
                   name="file-check-outline"
-                  size={18}
+                  size={17}
                   color={colors.buttonText}
                 />
                 <Text style={styles.primaryButtonText}>Evaluate an answer</Text>
@@ -296,7 +420,7 @@ export default function ProgressScreen() {
                 <View style={styles.warningBanner}>
                   <MaterialCommunityIcons
                     name="alert-circle-outline"
-                    size={18}
+                    size={17}
                     color={colors.danger}
                   />
                   <Text style={styles.warningBannerText}>
@@ -307,75 +431,154 @@ export default function ProgressScreen() {
                 </View>
               ) : null}
 
-              {/* Overview Stats Row */}
-              <View style={styles.statsRow}>
-                <View style={styles.statBox}>
-                  <Text style={styles.statValue}>{totalAssessments}</Text>
-                  <Text style={styles.statLabel}>Assessments</Text>
+              {/* Unified Hero Performance Overview Card */}
+              <View style={styles.heroCard}>
+                <View style={styles.heroTopRow}>
+                  <View style={styles.heroMainCopy}>
+                    <Text style={styles.heroKicker}>
+                      {selectedSubject
+                        ? `${formatLabel(selectedSubject)} overview`
+                        : "Overall performance"}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.heroValue,
+                        isAvgLow && { color: colors.danger },
+                      ]}
+                    >
+                      {averagePercentage !== null
+                        ? `${averagePercentage}%`
+                        : "—"}
+                    </Text>
+                    <Text style={styles.heroSub}>
+                      Average across evaluated answers
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.heroIconBox,
+                      isAvgLow && styles.heroIconBoxLow,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="chart-line"
+                      size={24}
+                      color={isAvgLow ? colors.danger : colors.accent}
+                    />
+                  </View>
                 </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statValue}>
-                    {averagePercentage !== null ? `${averagePercentage}%` : "—"}
-                  </Text>
-                  <Text style={styles.statLabel}>Avg score</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statValue}>{subjectsCount}</Text>
-                  <Text style={styles.statLabel}>
-                    {subjectsCount === 1 ? "Subject" : "Subjects"}
-                  </Text>
+
+                {averagePercentage !== null ? (
+                  <View style={styles.heroBarTrack}>
+                    <View
+                      style={[
+                        styles.heroBarFill,
+                        {
+                          width: `${averagePercentage}%`,
+                          backgroundColor: isAvgLow
+                            ? colors.danger
+                            : colors.accent,
+                        },
+                      ]}
+                    />
+                  </View>
+                ) : null}
+
+                <View style={styles.heroMetricsStrip}>
+                  <View style={styles.heroMetricItem}>
+                    <Text style={styles.heroMetricValue}>
+                      {totalAssessments}
+                    </Text>
+                    <Text style={styles.heroMetricLabel}>Assessments</Text>
+                  </View>
+                  <View style={styles.heroMetricDivider} />
+                  <View style={styles.heroMetricItem}>
+                    <Text style={styles.heroMetricValue}>{subjectsCount}</Text>
+                    <Text style={styles.heroMetricLabel}>
+                      {subjectsCount === 1 ? "Subject" : "Subjects"}
+                    </Text>
+                  </View>
                 </View>
               </View>
 
-              {/* Subject Summaries */}
+              {/* Subject Summaries (2-Column Grid Cards) */}
               {subjectSummaries.length > 0 ? (
                 <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <MaterialCommunityIcons
-                      name="book-education-outline"
-                      size={19}
-                      color={colors.accent}
-                    />
-                    <Text style={styles.sectionTitle}>Subject summaries</Text>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionKicker}>Subject summaries</Text>
+                    <Text style={styles.sectionCount}>
+                      {subjectSummaries.length}
+                    </Text>
                   </View>
-                  <View style={styles.listGap}>
+                  <View style={styles.subjectGrid}>
                     {subjectSummaries.map((item, index) => {
                       const pct =
                         item.average_percentage !== null
                           ? clampPercentage(item.average_percentage)
                           : null;
                       const isLow = pct !== null && pct < 50;
+                      const isSingle = subjectSummaries.length === 1;
+                      const hasMarks =
+                        item.marks_awarded !== null &&
+                        item.marks_available !== null;
+
                       return (
                         <View
                           key={`${item.subject}-${index}`}
-                          style={styles.card}
+                          style={[
+                            styles.subjectGridCard,
+                            isSingle && styles.subjectGridCardFull,
+                          ]}
                         >
-                          <View style={styles.rowBetween}>
-                            <Text style={styles.cardTitle}>
-                              {formatLabel(item.subject)}
-                            </Text>
+                          <View style={styles.subjectTileTop}>
+                            <View
+                              style={[
+                                styles.subjectIconBox,
+                                isLow
+                                  ? styles.subjectIconBoxLow
+                                  : styles.subjectIconBoxAccent,
+                              ]}
+                            >
+                              <MaterialCommunityIcons
+                                name={getSubjectIcon(item.subject)}
+                                size={18}
+                                color={isLow ? colors.danger : colors.accent}
+                              />
+                            </View>
                             <Text
                               style={[
-                                styles.percentValue,
+                                styles.subjectTilePercent,
                                 isLow && { color: colors.danger },
                               ]}
                             >
                               {pct !== null ? `${pct}%` : "—"}
                             </Text>
                           </View>
-                          <Text style={styles.cardMeta}>
-                            {item.count}{" "}
-                            {item.count === 1 ? "assessment" : "assessments"}
-                            {item.marks_awarded !== null &&
-                            item.marks_available !== null
-                              ? ` · ${item.marks_awarded}/${item.marks_available} marks`
-                              : ""}
-                          </Text>
+
+                          <View style={styles.subjectTileCopy}>
+                            <Text
+                              style={styles.subjectTileTitle}
+                              numberOfLines={1}
+                            >
+                              {formatLabel(item.subject)}
+                            </Text>
+                            <Text style={styles.subjectTileCount}>
+                              {item.count}{" "}
+                              {item.count === 1 ? "assessment" : "assessments"}
+                            </Text>
+                            {hasMarks ? (
+                              <Text style={styles.subjectTileMarks}>
+                                {item.marks_awarded}/{item.marks_available}{" "}
+                                marks
+                              </Text>
+                            ) : null}
+                          </View>
+
                           {pct !== null ? (
-                            <View style={styles.progressTrack}>
+                            <View style={styles.slimTrack}>
                               <View
                                 style={[
-                                  styles.progressFill,
+                                  styles.slimFill,
                                   {
                                     width: `${pct}%`,
                                     backgroundColor: isLow
@@ -396,82 +599,95 @@ export default function ProgressScreen() {
               {/* Practice Priorities */}
               {practicePriorities.length > 0 ? (
                 <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <MaterialCommunityIcons
-                      name="target"
-                      size={19}
-                      color={colors.danger}
-                    />
-                    <Text style={styles.sectionTitle}>Practice priorities</Text>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionKicker}>Practice priorities</Text>
+                    <Text style={styles.sectionCount}>
+                      {practicePriorities.length}
+                    </Text>
                   </View>
                   <View style={styles.listGap}>
                     {practicePriorities.map((item, index) => (
-                      <View key={`priority-${index}`} style={styles.card}>
-                        <View style={styles.priorityHeader}>
-                          <Text style={styles.priorityTitle}>{item.title}</Text>
-                          {item.priority ? (
-                            <View style={styles.priorityBadge}>
-                              <Text style={styles.priorityBadgeText}>
-                                {formatLabel(item.priority)}
-                              </Text>
+                      <View
+                        key={`priority-${index}`}
+                        style={styles.priorityCard}
+                      >
+                        <View style={styles.priorityBody}>
+                          <View style={styles.priorityHeader}>
+                            <Text style={styles.priorityTitle}>
+                              {item.title}
+                            </Text>
+                            {item.priority ? (
+                              <View style={styles.priorityBadge}>
+                                <Text style={styles.priorityBadgeText}>
+                                  {formatLabel(item.priority)}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          {item.subject || item.average_percentage !== null ? (
+                            <View style={styles.badgesRow}>
+                              {item.subject ? (
+                                <View style={styles.subjectBadge}>
+                                  <Text style={styles.subjectBadgeText}>
+                                    {formatLabel(item.subject)}
+                                  </Text>
+                                </View>
+                              ) : null}
+                              {item.average_percentage !== null ? (
+                                <View style={styles.neutralBadge}>
+                                  <Text style={styles.neutralBadgeText}>
+                                    Avg{" "}
+                                    {clampPercentage(item.average_percentage)}%
+                                  </Text>
+                                </View>
+                              ) : null}
                             </View>
+                          ) : null}
+                          {item.reason ? (
+                            <Text style={styles.priorityBodyText}>
+                              {item.reason}
+                            </Text>
                           ) : null}
                         </View>
-                        <View style={styles.badgesRow}>
-                          {item.subject ? (
-                            <View style={styles.subjectBadge}>
-                              <Text style={styles.subjectBadgeText}>
-                                {formatLabel(item.subject)}
-                              </Text>
-                            </View>
-                          ) : null}
-                          {item.average_percentage !== null ? (
-                            <View style={styles.neutralBadge}>
-                              <Text style={styles.neutralBadgeText}>
-                                Avg {clampPercentage(item.average_percentage)}%
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-                        {item.reason ? (
-                          <Text style={styles.bodyText}>{item.reason}</Text>
-                        ) : null}
                       </View>
                     ))}
                   </View>
                 </View>
               ) : null}
 
-              {/* Skill Progress */}
+              {/* Skill Progress (Grouped Hairline Card) */}
               {skillProgress.length > 0 ? (
                 <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <MaterialCommunityIcons
-                      name="trending-up"
-                      size={19}
-                      color={colors.accent}
-                    />
-                    <Text style={styles.sectionTitle}>Skill progress</Text>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionKicker}>Skill progress</Text>
+                    <Text style={styles.sectionCount}>
+                      {skillProgress.length}
+                    </Text>
                   </View>
-                  <View style={styles.listGap}>
+                  <View style={styles.groupedCard}>
                     {skillProgress.map((item, index) => {
                       const pct =
                         item.average_percentage !== null
                           ? clampPercentage(item.average_percentage)
                           : null;
                       const isLow = pct !== null && pct < 50;
+                      const isLast = index === skillProgress.length - 1;
+
                       return (
                         <View
                           key={`${item.skill}-${index}`}
-                          style={styles.card}
+                          style={[
+                            styles.groupedRow,
+                            isLast && styles.groupedRowLast,
+                          ]}
                         >
                           <View style={styles.rowBetween}>
-                            <Text style={styles.cardTitle}>
+                            <Text style={styles.groupedTitle}>
                               {formatLabel(item.skill)}
                             </Text>
                             <Text
                               style={[
-                                styles.percentValue,
+                                styles.groupedPercent,
                                 isLow && { color: colors.danger },
                               ]}
                             >
@@ -493,10 +709,10 @@ export default function ProgressScreen() {
                             </Text>
                           ) : null}
                           {pct !== null ? (
-                            <View style={styles.progressTrack}>
+                            <View style={styles.slimTrack}>
                               <View
                                 style={[
-                                  styles.progressFill,
+                                  styles.slimFill,
                                   {
                                     width: `${pct}%`,
                                     backgroundColor: isLow
@@ -517,13 +733,8 @@ export default function ProgressScreen() {
               {/* Past Assessments History */}
               {assessments.length > 0 ? (
                 <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <MaterialCommunityIcons
-                      name="history"
-                      size={19}
-                      color={colors.accent}
-                    />
-                    <Text style={styles.sectionTitle}>Past assessments</Text>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionKicker}>Past assessments</Text>
                     <Text style={styles.sectionCount}>
                       {assessments.length}
                     </Text>
@@ -535,9 +746,9 @@ export default function ProgressScreen() {
                       return (
                         <TouchableOpacity
                           key={item.assessment_id || `history-${index}`}
-                          activeOpacity={0.85}
+                          activeOpacity={0.82}
                           onPress={() => setSelectedAssessment(item)}
-                          style={styles.card}
+                          style={styles.historyCard}
                         >
                           <View style={styles.historyTopRow}>
                             <View style={styles.badgesRowInline}>
@@ -571,8 +782,8 @@ export default function ProgressScreen() {
                                   isLow && { color: colors.danger },
                                 ]}
                               >
-                                {item.marks_awarded}/{item.marks_available} (
-                                {item.percentage}%)
+                                {item.marks_awarded}/{item.marks_available} ·{" "}
+                                {item.percentage}%
                               </Text>
                             </View>
                           </View>
@@ -587,19 +798,26 @@ export default function ProgressScreen() {
                           <View style={styles.historyFooter}>
                             <View style={styles.historyFooterMeta}>
                               {dateLabel ? (
-                                <Text style={styles.cardMeta}>{dateLabel}</Text>
+                                <Text style={styles.footerMetaText}>
+                                  {dateLabel}
+                                </Text>
                               ) : null}
                               {item.provisional ? (
                                 <Text style={styles.provisionalText}>
-                                  Provisional
+                                  {dateLabel ? "· " : ""}Provisional
                                 </Text>
                               ) : null}
                             </View>
-                            <MaterialCommunityIcons
-                              name="chevron-right"
-                              size={19}
-                              color={colors.textMuted}
-                            />
+                            <View style={styles.viewReportRow}>
+                              <Text style={styles.viewReportText}>
+                                View report
+                              </Text>
+                              <MaterialCommunityIcons
+                                name="chevron-right"
+                                size={17}
+                                color={colors.textMuted}
+                              />
+                            </View>
                           </View>
                         </TouchableOpacity>
                       );
@@ -628,7 +846,12 @@ export default function ProgressScreen() {
             <AppDecor />
             <SafeAreaView style={{ flex: 1 }}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Assessment detail</Text>
+                <View style={styles.modalHeaderCopy}>
+                  <Text style={styles.modalTitle}>Assessment Detail</Text>
+                  {modalMetaLine ? (
+                    <Text style={styles.modalSubtitle}>{modalMetaLine}</Text>
+                  ) : null}
+                </View>
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() => setSelectedAssessment(null)}
@@ -637,7 +860,7 @@ export default function ProgressScreen() {
                 >
                   <MaterialCommunityIcons
                     name="close"
-                    size={22}
+                    size={21}
                     color={colors.textPrimary}
                   />
                 </TouchableOpacity>
@@ -649,7 +872,7 @@ export default function ProgressScreen() {
               >
                 {selectedAssessment ? (
                   <>
-                    <View style={[styles.card, { marginBottom: 14 }]}>
+                    <View style={styles.qaCard}>
                       {selectedAssessment.question_text ? (
                         <View>
                           <Text style={styles.qaLabel}>Question</Text>
@@ -688,7 +911,7 @@ const makeStyles = (colors) =>
     scrollContent: {
       paddingHorizontal: 20,
       paddingTop: 12,
-      paddingBottom: 110,
+      paddingBottom: 112,
     },
     headerRow: {
       flexDirection: "row",
@@ -700,92 +923,119 @@ const makeStyles = (colors) =>
     },
     headerCopy: {
       flex: 1,
+      minWidth: 0,
     },
     title: {
       color: colors.textPrimary,
-      fontSize: 24,
+      fontSize: 25,
       fontWeight: "800",
+      letterSpacing: -0.4,
     },
     subtitle: {
       color: colors.textSecondary,
       fontSize: 13,
-      marginTop: 3,
+      marginTop: 2,
     },
-    evaluatePill: {
+    evaluateBtn: {
+      minHeight: 38,
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      paddingHorizontal: 13,
-      paddingVertical: 9,
-      borderRadius: 999,
-      backgroundColor: colors.accentSoft,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
+      paddingHorizontal: 14,
+      borderRadius: 11,
+      backgroundColor: colors.accent,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.2,
+          shadowRadius: 6,
+        },
+        android: { elevation: 2 },
+      }),
     },
-    evaluatePillText: {
-      color: colors.accent,
-      fontSize: 12.5,
-      fontWeight: "800",
+    evaluateBtnText: {
+      color: colors.buttonText,
+      fontSize: 13,
+      fontWeight: "700",
     },
     filterRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      paddingBottom: 16,
+      paddingBottom: 18,
     },
-    filterChip: {
-      paddingHorizontal: 13,
+    filterTab: {
+      paddingHorizontal: 14,
       paddingVertical: 7,
       borderRadius: 999,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
-    filterChipSelected: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentBorder,
+    filterTabSelected: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
-    filterChipText: {
+    filterTabText: {
       color: colors.textSecondary,
-      fontSize: 12,
-      fontWeight: "700",
+      fontSize: 12.5,
+      fontWeight: "600",
     },
-    filterChipTextSelected: {
-      color: colors.accent,
+    filterTabTextSelected: {
+      color: colors.buttonText,
+      fontWeight: "700",
     },
     stateCard: {
       alignItems: "center",
-      padding: 26,
-      marginTop: 8,
-      borderRadius: 20,
+      paddingVertical: 28,
+      paddingHorizontal: 22,
+      marginTop: 6,
+      borderRadius: 18,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.06,
+          shadowRadius: 8,
+        },
+        android: { elevation: 2 },
+      }),
     },
-    emptyIconWrap: {
-      width: 78,
-      height: 78,
-      borderRadius: 22,
+    stateIconBox: {
+      width: 56,
+      height: 56,
+      borderRadius: 16,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.accentSoft,
+      backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
+      borderColor: colors.cardBorder,
+      marginBottom: 14,
+    },
+    stateIconAccent: {
+      backgroundColor: colors.accentSoft,
       borderColor: colors.accentBorder,
-      marginBottom: 8,
+    },
+    stateIconDanger: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
     },
     stateTitle: {
       color: colors.textPrimary,
       fontSize: 17,
-      fontWeight: "800",
+      fontWeight: "700",
       textAlign: "center",
-      marginTop: 10,
     },
     stateText: {
       color: colors.textSecondary,
-      fontSize: 13,
-      lineHeight: 19,
+      fontSize: 13.5,
+      lineHeight: 20,
       textAlign: "center",
-      marginTop: 8,
+      marginTop: 7,
     },
     primaryButton: {
       minHeight: 46,
@@ -793,15 +1043,15 @@ const makeStyles = (colors) =>
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
-      marginTop: 16,
-      paddingHorizontal: 20,
+      marginTop: 18,
+      paddingHorizontal: 22,
       borderRadius: 13,
       backgroundColor: colors.accent,
     },
     primaryButtonText: {
       color: colors.buttonText,
-      fontSize: 13.5,
-      fontWeight: "800",
+      fontSize: 14,
+      fontWeight: "700",
     },
     secondaryButton: {
       minHeight: 42,
@@ -809,7 +1059,7 @@ const makeStyles = (colors) =>
       justifyContent: "center",
       marginTop: 14,
       paddingHorizontal: 18,
-      borderRadius: 12,
+      borderRadius: 13,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
@@ -817,7 +1067,7 @@ const makeStyles = (colors) =>
     secondaryButtonText: {
       color: colors.textPrimary,
       fontSize: 13,
-      fontWeight: "700",
+      fontWeight: "600",
     },
     warningBanner: {
       flexDirection: "row",
@@ -825,7 +1075,7 @@ const makeStyles = (colors) =>
       gap: 9,
       padding: 12,
       marginBottom: 14,
-      borderRadius: 14,
+      borderRadius: 12,
       backgroundColor: colors.dangerSoft,
       borderWidth: 1,
       borderColor: colors.dangerBorder,
@@ -837,61 +1087,224 @@ const makeStyles = (colors) =>
       lineHeight: 17,
       fontWeight: "600",
     },
-    statsRow: {
-      flexDirection: "row",
-      gap: 10,
-      marginBottom: 20,
-    },
-    statBox: {
-      flex: 1,
-      alignItems: "center",
-      paddingVertical: 15,
-      paddingHorizontal: 8,
-      borderRadius: 16,
+    heroCard: {
+      padding: 18,
+      marginBottom: 22,
+      borderRadius: 18,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.08,
+          shadowRadius: 10,
+        },
+        android: { elevation: 2 },
+      }),
     },
-    statValue: {
-      color: colors.accent,
-      fontSize: 22,
-      fontWeight: "900",
+    heroTopRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: 12,
     },
-    statLabel: {
-      color: colors.textMuted,
+    heroMainCopy: {
+      flex: 1,
+    },
+    heroKicker: {
+      color: colors.textSecondary,
       fontSize: 11.5,
       fontWeight: "700",
+      letterSpacing: 0.6,
+      textTransform: "uppercase",
+    },
+    heroValue: {
+      color: colors.textPrimary,
+      fontSize: 38,
+      fontWeight: "800",
+      letterSpacing: -0.6,
+      marginTop: 4,
+      lineHeight: 42,
+    },
+    heroSub: {
+      color: colors.textMuted,
+      fontSize: 12.5,
       marginTop: 3,
+    },
+    heroIconBox: {
+      width: 52,
+      height: 52,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    heroIconBoxLow: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    heroBarTrack: {
+      height: 6,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      overflow: "hidden",
+      marginTop: 16,
+    },
+    heroBarFill: {
+      height: "100%",
+      borderRadius: 999,
+    },
+    heroMetricsStrip: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginTop: 16,
+      paddingTop: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.rowDivider,
+    },
+    heroMetricItem: {
+      flex: 1,
+    },
+    heroMetricDivider: {
+      width: 1,
+      height: 30,
+      backgroundColor: colors.rowDivider,
+      marginHorizontal: 16,
+    },
+    heroMetricValue: {
+      color: colors.textPrimary,
+      fontSize: 20,
+      fontWeight: "800",
+    },
+    heroMetricLabel: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "500",
+      marginTop: 2,
     },
     section: {
       marginBottom: 22,
     },
-    sectionHeader: {
+    sectionHeaderRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      marginBottom: 11,
+      justifyContent: "space-between",
+      paddingHorizontal: 2,
+      marginBottom: 10,
     },
-    sectionTitle: {
-      flex: 1,
-      color: colors.textPrimary,
-      fontSize: 16,
-      fontWeight: "800",
+    sectionKicker: {
+      color: colors.textSecondary,
+      fontSize: 11.5,
+      fontWeight: "700",
+      letterSpacing: 0.6,
+      textTransform: "uppercase",
     },
     sectionCount: {
       color: colors.textMuted,
       fontSize: 12,
-      fontWeight: "800",
+      fontWeight: "600",
     },
-    listGap: {
-      gap: 10,
+    subjectGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+      rowGap: 10,
     },
-    card: {
-      padding: 15,
+    subjectGridCard: {
+      width: "48.5%",
+      justifyContent: "space-between",
+      padding: 14,
       borderRadius: 16,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.06,
+          shadowRadius: 8,
+        },
+        android: { elevation: 2 },
+      }),
+    },
+    subjectGridCardFull: {
+      width: "100%",
+    },
+    subjectTileTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+      marginBottom: 12,
+    },
+    subjectIconBox: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+    },
+    subjectIconBoxAccent: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    subjectIconBoxLow: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    subjectTilePercent: {
+      color: colors.accent,
+      fontSize: 17,
+      fontWeight: "800",
+    },
+    subjectTileCopy: {
+      marginBottom: 2,
+    },
+    subjectTileTitle: {
+      color: colors.textPrimary,
+      fontSize: 14.5,
+      fontWeight: "700",
+    },
+    subjectTileCount: {
+      color: colors.textMuted,
+      fontSize: 11.5,
+      marginTop: 2,
+    },
+    subjectTileMarks: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      fontWeight: "600",
+      marginTop: 2,
+    },
+    groupedCard: {
+      borderRadius: 16,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      paddingHorizontal: 16,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 6,
+        },
+        android: { elevation: 1 },
+      }),
+    },
+    groupedRow: {
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.rowDivider,
+    },
+    groupedRowLast: {
+      borderBottomWidth: 0,
     },
     rowBetween: {
       flexDirection: "row",
@@ -899,32 +1312,56 @@ const makeStyles = (colors) =>
       justifyContent: "space-between",
       gap: 10,
     },
-    cardTitle: {
+    groupedTitle: {
       flex: 1,
       color: colors.textPrimary,
-      fontSize: 14,
-      fontWeight: "800",
+      fontSize: 14.5,
+      fontWeight: "700",
     },
-    percentValue: {
+    groupedPercent: {
       color: colors.accent,
-      fontSize: 14,
-      fontWeight: "900",
+      fontSize: 15,
+      fontWeight: "800",
     },
     cardMeta: {
       color: colors.textMuted,
       fontSize: 12,
-      marginTop: 4,
+      marginTop: 3,
     },
-    progressTrack: {
-      height: 8,
+    slimTrack: {
+      height: 5,
       borderRadius: 999,
       backgroundColor: colors.surfaceAlt,
       overflow: "hidden",
       marginTop: 10,
     },
-    progressFill: {
+    slimFill: {
       height: "100%",
       borderRadius: 999,
+    },
+    listGap: {
+      gap: 10,
+    },
+    priorityCard: {
+      borderRadius: 15,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      borderLeftWidth: 3,
+      borderLeftColor: colors.danger,
+      overflow: "hidden",
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 6,
+        },
+        android: { elevation: 1 },
+      }),
+    },
+    priorityBody: {
+      padding: 15,
     },
     priorityHeader: {
       flexDirection: "row",
@@ -935,13 +1372,13 @@ const makeStyles = (colors) =>
     priorityTitle: {
       flex: 1,
       color: colors.textPrimary,
-      fontSize: 14,
-      fontWeight: "800",
+      fontSize: 14.5,
+      fontWeight: "700",
     },
     priorityBadge: {
       paddingHorizontal: 9,
       paddingVertical: 4,
-      borderRadius: 999,
+      borderRadius: 8,
       backgroundColor: colors.dangerSoft,
       borderWidth: 1,
       borderColor: colors.dangerBorder,
@@ -949,13 +1386,13 @@ const makeStyles = (colors) =>
     priorityBadgeText: {
       color: colors.danger,
       fontSize: 11,
-      fontWeight: "800",
+      fontWeight: "700",
     },
     badgesRow: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: 7,
-      marginTop: 8,
+      gap: 6,
+      marginTop: 9,
     },
     badgesRowInline: {
       flex: 1,
@@ -964,9 +1401,9 @@ const makeStyles = (colors) =>
       gap: 6,
     },
     subjectBadge: {
-      paddingHorizontal: 10,
+      paddingHorizontal: 9,
       paddingVertical: 4,
-      borderRadius: 999,
+      borderRadius: 8,
       backgroundColor: colors.accentSoft,
       borderWidth: 1,
       borderColor: colors.accentBorder,
@@ -974,12 +1411,12 @@ const makeStyles = (colors) =>
     subjectBadgeText: {
       color: colors.accent,
       fontSize: 11,
-      fontWeight: "800",
+      fontWeight: "700",
     },
     neutralBadge: {
       paddingHorizontal: 9,
       paddingVertical: 4,
-      borderRadius: 999,
+      borderRadius: 8,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
@@ -988,13 +1425,29 @@ const makeStyles = (colors) =>
     neutralBadgeText: {
       color: colors.textSecondary,
       fontSize: 11,
-      fontWeight: "700",
+      fontWeight: "600",
     },
-    bodyText: {
+    priorityBodyText: {
       color: colors.textSecondary,
-      fontSize: 13,
-      lineHeight: 19,
-      marginTop: 8,
+      fontSize: 13.5,
+      lineHeight: 20,
+      marginTop: 9,
+    },
+    historyCard: {
+      padding: 15,
+      borderRadius: 16,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.06,
+          shadowRadius: 8,
+        },
+        android: { elevation: 2 },
+      }),
     },
     historyTopRow: {
       flexDirection: "row",
@@ -1003,9 +1456,9 @@ const makeStyles = (colors) =>
       gap: 8,
     },
     scorePill: {
-      paddingHorizontal: 10,
+      paddingHorizontal: 9,
       paddingVertical: 4,
-      borderRadius: 999,
+      borderRadius: 8,
       backgroundColor: colors.accentSoft,
       borderWidth: 1,
       borderColor: colors.accentBorder,
@@ -1017,53 +1470,78 @@ const makeStyles = (colors) =>
     scorePillText: {
       color: colors.accent,
       fontSize: 11.5,
-      fontWeight: "800",
+      fontWeight: "700",
     },
     historyQuestion: {
       color: colors.textPrimary,
-      fontSize: 14,
+      fontSize: 14.5,
       fontWeight: "700",
       lineHeight: 20,
-      marginTop: 10,
+      marginTop: 11,
     },
     historyFooter: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      marginTop: 10,
-      paddingTop: 10,
+      gap: 10,
+      marginTop: 12,
+      paddingTop: 11,
       borderTopWidth: 1,
-      borderTopColor: colors.cardBorder,
+      borderTopColor: colors.rowDivider,
     },
     historyFooterMeta: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
+      flexShrink: 1,
+    },
+    footerMetaText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "500",
     },
     provisionalText: {
-      color: colors.accent,
-      fontSize: 11,
-      fontWeight: "700",
-      marginTop: 4,
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "500",
+    },
+    viewReportRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 2,
+    },
+    viewReportText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: "600",
     },
     modalHeader: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+      gap: 12,
       paddingHorizontal: 20,
       paddingVertical: 14,
       borderBottomWidth: 1,
-      borderBottomColor: colors.cardBorder,
+      borderBottomColor: colors.rowDivider,
+    },
+    modalHeaderCopy: {
+      flex: 1,
+      minWidth: 0,
     },
     modalTitle: {
       color: colors.textPrimary,
       fontSize: 18,
       fontWeight: "800",
     },
+    modalSubtitle: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginTop: 2,
+    },
     modalCloseBtn: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: colors.surface,
@@ -1075,22 +1553,30 @@ const makeStyles = (colors) =>
       paddingTop: 16,
       paddingBottom: 40,
     },
+    qaCard: {
+      padding: 16,
+      marginBottom: 14,
+      borderRadius: 16,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
     qaLabel: {
       color: colors.textMuted,
       fontSize: 11,
-      fontWeight: "800",
+      fontWeight: "700",
       textTransform: "uppercase",
       letterSpacing: 0.6,
-      marginBottom: 5,
+      marginBottom: 6,
     },
     qaText: {
       color: colors.textPrimary,
-      fontSize: 13.5,
+      fontSize: 14,
       lineHeight: 20,
     },
     qaDivider: {
       height: 1,
-      backgroundColor: colors.cardBorder,
-      marginVertical: 12,
+      backgroundColor: colors.rowDivider,
+      marginVertical: 13,
     },
   });
