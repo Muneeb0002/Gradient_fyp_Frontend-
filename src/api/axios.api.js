@@ -2,11 +2,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
 import { Platform } from "react-native";
 
+// const baseURL = process.env.EXPO_PUBLIC_BASE_URL 
+//   ? `${process.env.EXPO_PUBLIC_BASE_URL.replace(/\/$/, '')}/api` 
+//   : (Platform.OS === "android" ? "http://192.168.1.3:4000/api" : "http://localhost:4000/api");
+
+// const api = axios.create({
+//   baseURL,
+//   timeout: 15000,
+// });
+
+
 const api = axios.create({
-  baseURL:
-    Platform.OS === "android"
-      ? "http://192.168.1.6:4000/api"
-      : "http://localhost:4000/api",
+  baseURL:Platform.OS === "android"? "http://192.168.1.2:4000/api": "http://localhost:4000/api",
   timeout: 15000,
 });
 
