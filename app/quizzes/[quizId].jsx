@@ -263,56 +263,6 @@ export default function QuizDetailsScreen() {
                 </Text>
               </View>
 
-              {/* Questions Preview */}
-              <View style={styles.sectionHeaderRow}>
-                <View style={styles.sectionTitleWrap}>
-                  <MaterialCommunityIcons
-                    name="format-list-bulleted"
-                    size={19}
-                    color={colors.accent}
-                  />
-                  <Text style={styles.sectionTitle}>Questions Preview</Text>
-                </View>
-                <View style={styles.totalBadge}>
-                  <Text style={styles.totalBadgeText}>
-                    {quiz.questions.length} total
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.questionList}>
-                {quiz.questions.map((question, index) => (
-                  <View key={question._id} style={styles.questionCard}>
-                    <View style={styles.questionMetaRow}>
-                      <View style={styles.questionBadge}>
-                        <Text style={styles.questionNumber}>
-                          QUESTION {index + 1}
-                        </Text>
-                      </View>
-                      <View style={styles.marksPill}>
-                        <Text style={styles.marksText}>
-                          {question.marks}{" "}
-                          {question.marks === 1 ? "mark" : "marks"}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text style={styles.questionPrompt}>{question.prompt}</Text>
-
-                    <View style={styles.optionsList}>
-                      {question.options.map((option) => (
-                        <View key={option.key} style={styles.optionRow}>
-                          <View style={styles.optionKeyBox}>
-                            <Text style={styles.optionKey}>{option.key}</Text>
-                          </View>
-                          <Text style={styles.optionText}>{option.text}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-                ))}
-              </View>
-
               {/* Primary Start CTA */}
               <TouchableOpacity
                 activeOpacity={0.85}

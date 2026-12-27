@@ -4,7 +4,6 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Platform,
   RefreshControl,
   ScrollView,
@@ -14,18 +13,28 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AssessmentResultCard from "../../components/assessments/AssessmentResultCard";
 import AppDecor from "../../components/shared/AppDecor";
 import { getApiErrorMessage } from "../../lib/apiErrors";
 import { ASSESSMENT_SUBJECTS } from "../../src/assessments.api.js";
-import {
-  useAssessmentHistory,
-  useAssessmentProgress,
-} from "../../src/hooks/useAssessments";
+import { useAssessmentHistory } from "../../src/hooks/useAssessments";
+import { useMyQuizAttempts } from "../../src/hooks/useQuizzes";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
+
+const ALLOWED_SUBJECTS = new Set(ASSESSMENT_SUBJECTS.map((s) => s.value));
+const SUBJECT_LABELS = new Map(
+  ASSESSMENT_SUBJECTS.map((s) => [s.value, s.label])
+);
+
+function normalizeSubjectKey(value) {
+  const raw = String(value ?? "").trim().toLowerCase();
+  if (raw === "maths" || raw === "mathematics") return "math";
+  return raw;
+}
 
 function formatLabel(value) {
   if (!value) return "";
+  const key = normalizeSubjectKey(value);
+  if (SUBJECT_LABELS.has(key)) return SUBJECT_LABELS.get(key);
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
@@ -67,81 +76,113 @@ export default function ProgressScreen() {
   const styles = useThemedStyles(makeStyles);
 
   const [selectedSubject, setSelectedSubject] = useState("");
-  const [selectedAssessment, setSelectedAssessment] = useState(null);
 
-  const progressQuery = useAssessmentProgress(selectedSubject);
-  const historyQuery = useAssessmentHistory(selectedSubject);
-  const { refetch: refetchProgress } = progressQuery;
-  const { refetch: refetchHistory } = historyQuery;
+  const attemptsQuery = useMyQuizAttempts({ page: 1, limit: 100 });
+  const assessmentHistoryQuery = useAssessmentHistory(selectedSubject);
+  const { refetch: refetchAttempts } = attemptsQuery;
+  const { refetch: refetchAssessments } = assessmentHistoryQuery;
 
   useFocusEffect(
     useCallback(() => {
-      void refetchProgress();
-      void refetchHistory();
-    }, [refetchProgress, refetchHistory])
+      void refetchAttempts();
+      void refetchAssessments();
+    }, [refetchAttempts, refetchAssessments])
   );
 
-  const progress = progressQuery.data;
-  const assessments = useMemo(
-    () => historyQuery.data?.assessments ?? [],
-    [historyQuery.data?.assessments]
-  );
+  const allAttempts = useMemo(() => {
+    const rawQuizzes = attemptsQuery.data?.data ?? [];
+    const quizItems = rawQuizzes
+      .filter((item) => {
+        const key = normalizeSubjectKey(item?.subject);
+        return !key || ALLOWED_SUBJECTS.has(key);
+      })
+      .map((item) => ({
+        kind: "quiz",
+        id: item.attemptId,
+        attemptId: item.attemptId,
+        subject: item.subject,
+        topic: item.topic,
+        quizTitle: item.quizTitle || "Untitled quiz",
+        obtainedMarks: Number(item.obtainedMarks ?? 0),
+        totalMarks: Number(item.totalMarks ?? 0),
+        percentage: Number(item.percentage ?? 0),
+        passed: Boolean(item.passed),
+        submittedAt: item.submittedAt || item.gradedAt,
+      }));
 
-  const isInitialLoading = progressQuery.isLoading && historyQuery.isLoading;
-  const isRefreshing =
-    (progressQuery.isRefetching && !progressQuery.isLoading) ||
-    (historyQuery.isRefetching && !historyQuery.isLoading);
+    const rawAssessments = assessmentHistoryQuery.data?.assessments ?? [];
+    const assessmentItems = rawAssessments
+      .filter((item) => {
+        const key = normalizeSubjectKey(item?.subject);
+        return !key || ALLOWED_SUBJECTS.has(key);
+      })
+      .map((item, idx) => ({
+        kind: "assessment",
+        id: item.assessment_id || `assess-${idx}`,
+        attemptId: null,
+        subject: item.subject,
+        topic: item.topic_tag || "Written Assessment",
+        quizTitle: item.question_text || "Written Answer Assessment",
+        obtainedMarks: Number(item.marks_awarded ?? 0),
+        totalMarks: Number(item.marks_available ?? 0),
+        percentage: Number(item.percentage ?? 0),
+        passed: Number(item.percentage ?? 0) >= 50,
+        submittedAt: item.created_at,
+      }));
 
-  const bothFailed = progressQuery.isError && historyQuery.isError;
-  const partialError =
-    (progressQuery.isError || historyQuery.isError) && !bothFailed;
+    return [...quizItems, ...assessmentItems].sort((a, b) => {
+      const ta = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+      const tb = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+      return tb - ta;
+    });
+  }, [attemptsQuery.data?.data, assessmentHistoryQuery.data?.assessments]);
 
-  const progressTotal = progress?.total_assessments ?? 0;
-  const progressAvg = progress?.average_percentage;
-  const historyTotal = historyQuery.data?.total ?? assessments.length;
+  const filteredAttempts = useMemo(() => {
+    const activeFilter = normalizeSubjectKey(selectedSubject);
+    if (!activeFilter) return allAttempts;
+    return allAttempts.filter(
+      (item) => normalizeSubjectKey(item?.subject) === activeFilter
+    );
+  }, [allAttempts, selectedSubject]);
 
-  const totalAssessments = Math.max(
-    progressTotal,
-    historyTotal,
-    assessments.length
-  );
+  const isInitialLoading = attemptsQuery.isLoading;
+  const isRefreshing = attemptsQuery.isRefetching && !attemptsQuery.isLoading;
+  const bothFailed = attemptsQuery.isError && allAttempts.length === 0;
+  const partialError = attemptsQuery.isError && allAttempts.length > 0;
+
+  const totalQuizzes = filteredAttempts.length;
 
   const averagePercentage = useMemo(() => {
-    if (typeof progressAvg === "number" && Number.isFinite(progressAvg)) {
-      return clampPercentage(progressAvg);
-    }
-    if (assessments.length > 0) {
-      const sum = assessments.reduce((acc, item) => acc + (item.percentage || 0), 0);
-      return clampPercentage(sum / assessments.length);
-    }
-    return null;
-  }, [progressAvg, assessments]);
+    if (filteredAttempts.length === 0) return null;
+    const sum = filteredAttempts.reduce(
+      (acc, item) => acc + Number(item?.percentage ?? 0),
+      0
+    );
+    return clampPercentage(sum / filteredAttempts.length);
+  }, [filteredAttempts]);
 
   const subjectSummaries = useMemo(() => {
-    const activeFilter = selectedSubject.trim().toLowerCase();
-    const historyBySubject = new Map();
+    const bySubject = new Map();
 
-    for (const item of assessments) {
-      const rawSubject = String(item?.subject ?? "").trim();
-      const key = rawSubject.toLowerCase();
-      if (!key || HIDDEN_SUMMARY_SUBJECTS.has(key)) continue;
-      if (activeFilter && key !== activeFilter) continue;
+    for (const item of filteredAttempts) {
+      const key = normalizeSubjectKey(item?.subject);
+      if (!key || !ALLOWED_SUBJECTS.has(key)) continue;
 
-      const existing = historyBySubject.get(key) ?? {
-        subject: rawSubject,
+      const existing = bySubject.get(key) ?? {
+        subject: key,
         count: 0,
         marks_awarded: 0,
         marks_available: 0,
         percentageSum: 0,
       };
       existing.count += 1;
-      existing.marks_awarded += Number(item?.marks_awarded ?? 0);
-      existing.marks_available += Number(item?.marks_available ?? 0);
+      existing.marks_awarded += Number(item?.obtainedMarks ?? 0);
+      existing.marks_available += Number(item?.totalMarks ?? 0);
       existing.percentageSum += Number(item?.percentage ?? 0);
-      historyBySubject.set(key, existing);
+      bySubject.set(key, existing);
     }
 
-    const getHistoryStats = (entry) => ({
+    return Array.from(bySubject.values()).map((entry) => ({
       subject: entry.subject,
       count: entry.count,
       marks_awarded: entry.marks_available > 0 ? entry.marks_awarded : null,
@@ -152,93 +193,62 @@ export default function ProgressScreen() {
           : entry.count > 0
             ? Math.round(entry.percentageSum / entry.count)
             : null,
-    });
+    }));
+  }, [filteredAttempts]);
 
-    const merged = [];
-    const seen = new Set();
+  const skillProgress = useMemo(() => {
+    const byTopic = new Map();
 
-    for (const item of progress?.subject_summaries ?? []) {
-      const key = String(item?.subject ?? "").trim().toLowerCase();
-      if (!key || HIDDEN_SUMMARY_SUBJECTS.has(key)) continue;
-      if (activeFilter && key !== activeFilter) continue;
+    for (const item of filteredAttempts) {
+      const subjectKey = normalizeSubjectKey(item?.subject);
+      const topic = String(item?.topic ?? "").trim() || "General Practice";
+      const mapKey = `${subjectKey}::${topic.toLowerCase()}`;
 
-      seen.add(key);
-      const historyEntry = historyBySubject.get(key);
-      const historyStats = historyEntry ? getHistoryStats(historyEntry) : null;
-      const apiCount = Number(item?.count ?? 0);
-      const useHistoryMarks =
-        historyStats &&
-        historyStats.marks_available > 0 &&
-        (item?.marks_available === null ||
-          item?.marks_available === undefined ||
-          item.marks_available === 0);
-
-      merged.push({
-        ...item,
-        count: historyStats ? Math.max(apiCount, historyStats.count) : apiCount,
-        marks_awarded: useHistoryMarks
-          ? historyStats.marks_awarded
-          : item?.marks_awarded ?? null,
-        marks_available: useHistoryMarks
-          ? historyStats.marks_available
-          : item?.marks_available ?? null,
-        average_percentage:
-          item?.average_percentage !== null &&
-          item?.average_percentage !== undefined &&
-          !(apiCount === 0 && historyStats && historyStats.count > 0)
-            ? item.average_percentage
-            : historyStats?.average_percentage ?? null,
-      });
+      const existing = byTopic.get(mapKey) ?? {
+        skill: topic,
+        subject: subjectKey,
+        count: 0,
+        percentageSum: 0,
+      };
+      existing.count += 1;
+      existing.percentageSum += Number(item?.percentage ?? 0);
+      byTopic.set(mapKey, existing);
     }
 
-    for (const [key, entry] of historyBySubject.entries()) {
-      if (seen.has(key)) continue;
-      merged.push(getHistoryStats(entry));
-    }
+    return Array.from(byTopic.values()).map((entry) => ({
+      skill: entry.skill,
+      subject: entry.subject,
+      count: entry.count,
+      average_percentage: clampPercentage(entry.percentageSum / entry.count),
+    }));
+  }, [filteredAttempts]);
 
-    return merged;
-  }, [progress?.subject_summaries, assessments, selectedSubject]);
+  const practicePriorities = useMemo(() => {
+    return skillProgress
+      .filter((item) => item.average_percentage < 60)
+      .sort((a, b) => a.average_percentage - b.average_percentage)
+      .slice(0, 5)
+      .map((item) => ({
+        title: item.skill,
+        subject: item.subject,
+        average_percentage: item.average_percentage,
+        priority: item.average_percentage < 40 ? "high" : "medium",
+        reason: `${item.count} quiz ${item.count === 1 ? "attempt" : "attempts"} — practice recommended`,
+      }));
+  }, [skillProgress]);
 
-  const practicePriorities = progress?.practice_priorities ?? [];
-  const skillProgress = progress?.skill_progress ?? [];
-
-  const subjectsCount = useMemo(() => {
-    const activeFromSummaries = subjectSummaries.filter(
-      (item) => Number(item?.count ?? 0) > 0
-    ).length;
-    if (activeFromSummaries > 0) {
-      return activeFromSummaries;
-    }
-    const unique = new Set(
-      assessments.map((item) => item.subject?.trim().toLowerCase()).filter(Boolean)
-    );
-    return unique.size;
-  }, [subjectSummaries, assessments]);
+  const subjectsCount = subjectSummaries.length;
 
   const isEmpty =
     !isInitialLoading &&
-    !progressQuery.isLoading &&
-    !historyQuery.isLoading &&
     !bothFailed &&
-    totalAssessments === 0 &&
-    assessments.length === 0 &&
-    subjectSummaries.length === 0 &&
-    practicePriorities.length === 0 &&
-    skillProgress.length === 0;
+    filteredAttempts.length === 0;
 
   const isAvgLow = averagePercentage !== null && averagePercentage < 50;
-  const modalMetaLine = selectedAssessment
-    ? [
-        formatLabel(selectedAssessment.subject),
-        formatDate(selectedAssessment.created_at),
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
 
   const handleRefresh = () => {
-    void progressQuery.refetch();
-    void historyQuery.refetch();
+    void attemptsQuery.refetch();
+    void assessmentHistoryQuery.refetch();
   };
 
   return (
@@ -264,20 +274,20 @@ export default function ProgressScreen() {
             <View style={styles.headerCopy}>
               <Text style={styles.title}>Your Progress</Text>
               <Text style={styles.subtitle}>
-                Assessment analytics & history
+                Quiz analytics & history
               </Text>
             </View>
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={() => router.push("/assessments")}
+              onPress={() => router.push("/quizzes")}
               style={styles.evaluateBtn}
             >
               <MaterialCommunityIcons
-                name="file-check-outline"
+                name="plus-circle-outline"
                 size={16}
                 color={colors.buttonText}
               />
-              <Text style={styles.evaluateBtnText}>Evaluate</Text>
+              <Text style={styles.evaluateBtnText}>New Quiz</Text>
             </TouchableOpacity>
           </View>
 
@@ -341,11 +351,11 @@ export default function ProgressScreen() {
               </View>
               <Text style={styles.stateTitle}>Loading progress</Text>
               <Text style={styles.stateText}>
-                Fetching your assessment history and scores...
+                Fetching your quiz history and scores...
               </Text>
             </View>
           ) : bothFailed ? (
-            /* Both Queries Failed */
+            /* Query Failed */
             <View style={styles.stateCard}>
               <View style={[styles.stateIconBox, styles.stateIconDanger]}>
                 <MaterialCommunityIcons
@@ -357,8 +367,8 @@ export default function ProgressScreen() {
               <Text style={styles.stateTitle}>Progress unavailable</Text>
               <Text style={styles.stateText}>
                 {getApiErrorMessage(
-                  progressQuery.error || historyQuery.error,
-                  "Could not load your assessment progress."
+                  attemptsQuery.error,
+                  "Could not load your quiz progress."
                 )}
               </Text>
               <TouchableOpacity
@@ -381,13 +391,13 @@ export default function ProgressScreen() {
               </View>
               <Text style={styles.stateTitle}>
                 {selectedSubject
-                  ? `No ${formatLabel(selectedSubject)} assessments yet`
-                  : "No assessments yet"}
+                  ? `No ${formatLabel(selectedSubject)} quizzes yet`
+                  : "No quiz attempts yet"}
               </Text>
               <Text style={styles.stateText}>
                 {selectedSubject
-                  ? "Evaluate an answer in this subject or switch back to All subjects."
-                  : "Evaluate your first written answer to track scores, weak areas, and skill growth."}
+                  ? "Complete a quiz in this course or switch back to All."
+                  : "Complete your first quiz to track scores, weak topics, and course growth."}
               </Text>
               {selectedSubject ? (
                 <TouchableOpacity
@@ -396,21 +406,21 @@ export default function ProgressScreen() {
                   style={styles.secondaryButton}
                 >
                   <Text style={styles.secondaryButtonText}>
-                    Show all subjects
+                    Show all courses
                   </Text>
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => router.push("/assessments")}
+                onPress={() => router.push("/quizzes")}
                 style={styles.primaryButton}
               >
                 <MaterialCommunityIcons
-                  name="file-check-outline"
+                  name="play-circle-outline"
                   size={17}
                   color={colors.buttonText}
                 />
-                <Text style={styles.primaryButtonText}>Evaluate an answer</Text>
+                <Text style={styles.primaryButtonText}>Start a Quiz</Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -424,9 +434,7 @@ export default function ProgressScreen() {
                     color={colors.danger}
                   />
                   <Text style={styles.warningBannerText}>
-                    {progressQuery.isError
-                      ? "Could not refresh summary stats. Showing available history."
-                      : "Could not refresh assessment history. Showing summary stats."}
+                    Could not refresh latest quiz attempts. Showing cached progress.
                   </Text>
                 </View>
               ) : null}
@@ -451,7 +459,7 @@ export default function ProgressScreen() {
                         : "—"}
                     </Text>
                     <Text style={styles.heroSub}>
-                      Average across evaluated answers
+                      Average across completed quizzes
                     </Text>
                   </View>
                   <View
@@ -487,15 +495,15 @@ export default function ProgressScreen() {
                 <View style={styles.heroMetricsStrip}>
                   <View style={styles.heroMetricItem}>
                     <Text style={styles.heroMetricValue}>
-                      {totalAssessments}
+                      {totalQuizzes}
                     </Text>
-                    <Text style={styles.heroMetricLabel}>Assessments</Text>
+                    <Text style={styles.heroMetricLabel}>Quizzes</Text>
                   </View>
                   <View style={styles.heroMetricDivider} />
                   <View style={styles.heroMetricItem}>
                     <Text style={styles.heroMetricValue}>{subjectsCount}</Text>
                     <Text style={styles.heroMetricLabel}>
-                      {subjectsCount === 1 ? "Subject" : "Subjects"}
+                      {subjectsCount === 1 ? "Course" : "Courses"}
                     </Text>
                   </View>
                 </View>
@@ -564,7 +572,7 @@ export default function ProgressScreen() {
                             </Text>
                             <Text style={styles.subjectTileCount}>
                               {item.count}{" "}
-                              {item.count === 1 ? "assessment" : "assessments"}
+                              {item.count === 1 ? "quiz" : "quizzes"}
                             </Text>
                             {hasMarks ? (
                               <Text style={styles.subjectTileMarks}>
@@ -698,7 +706,7 @@ export default function ProgressScreen() {
                             <Text style={styles.cardMeta}>
                               {[
                                 item.count > 0
-                                  ? `${item.count} ${item.count === 1 ? "check" : "checks"}`
+                                  ? `${item.count} ${item.count === 1 ? "quiz" : "quizzes"}`
                                   : "",
                                 item.trend
                                   ? `Trend: ${formatLabel(item.trend)}`
@@ -730,24 +738,32 @@ export default function ProgressScreen() {
                 </View>
               ) : null}
 
-              {/* Past Assessments History */}
-              {assessments.length > 0 ? (
+              {/* Past Quizzes History */}
+              {filteredAttempts.length > 0 ? (
                 <View style={styles.section}>
                   <View style={styles.sectionHeaderRow}>
-                    <Text style={styles.sectionKicker}>Past assessments</Text>
+                    <Text style={styles.sectionKicker}>Recent quizzes</Text>
                     <Text style={styles.sectionCount}>
-                      {assessments.length}
+                      {filteredAttempts.length}
                     </Text>
                   </View>
                   <View style={styles.listGap}>
-                    {assessments.map((item, index) => {
-                      const dateLabel = formatDate(item.created_at);
+                    {filteredAttempts.map((item, index) => {
+                      const dateLabel = formatDate(
+                        item.submittedAt || item.gradedAt
+                      );
                       const isLow = item.percentage < 50;
                       return (
                         <TouchableOpacity
-                          key={item.assessment_id || `history-${index}`}
-                          activeOpacity={0.82}
-                          onPress={() => setSelectedAssessment(item)}
+                          key={item.id || `history-${index}`}
+                          activeOpacity={item.attemptId ? 0.82 : 1}
+                          onPress={() => {
+                            if (item.attemptId) {
+                              router.push(
+                                `/quizzes/attempts/${encodeURIComponent(item.attemptId)}`
+                              );
+                            }
+                          }}
                           style={styles.historyCard}
                         >
                           <View style={styles.historyTopRow}>
@@ -759,13 +775,13 @@ export default function ProgressScreen() {
                                   </Text>
                                 </View>
                               ) : null}
-                              {item.topic_tag ? (
+                              {item.topic ? (
                                 <View style={styles.neutralBadge}>
                                   <Text
                                     style={styles.neutralBadgeText}
                                     numberOfLines={1}
                                   >
-                                    {item.topic_tag}
+                                    {item.topic}
                                   </Text>
                                 </View>
                               ) : null}
@@ -782,8 +798,8 @@ export default function ProgressScreen() {
                                   isLow && { color: colors.danger },
                                 ]}
                               >
-                                {item.marks_awarded}/{item.marks_available} ·{" "}
-                                {item.percentage}%
+                                {item.obtainedMarks}/{item.totalMarks} ·{" "}
+                                {clampPercentage(item.percentage)}%
                               </Text>
                             </View>
                           </View>
@@ -792,7 +808,7 @@ export default function ProgressScreen() {
                             style={styles.historyQuestion}
                             numberOfLines={2}
                           >
-                            {item.question_text || "Untitled question"}
+                            {item.quizTitle || "Untitled quiz"}
                           </Text>
 
                           <View style={styles.historyFooter}>
@@ -802,15 +818,23 @@ export default function ProgressScreen() {
                                   {dateLabel}
                                 </Text>
                               ) : null}
-                              {item.provisional ? (
-                                <Text style={styles.provisionalText}>
-                                  {dateLabel ? "· " : ""}Provisional
-                                </Text>
-                              ) : null}
+                              <Text
+                                style={[
+                                  styles.provisionalText,
+                                  {
+                                    color: item.passed
+                                      ? colors.accent
+                                      : colors.danger,
+                                  },
+                                ]}
+                              >
+                                {dateLabel ? "· " : ""}
+                                {item.passed ? "Passed" : "Not passed"}
+                              </Text>
                             </View>
                             <View style={styles.viewReportRow}>
                               <Text style={styles.viewReportText}>
-                                View report
+                                View review
                               </Text>
                               <MaterialCommunityIcons
                                 name="chevron-right"
@@ -828,79 +852,6 @@ export default function ProgressScreen() {
             </>
           )}
         </ScrollView>
-
-        {/* Assessment Detail Modal */}
-        <Modal
-          visible={Boolean(selectedAssessment)}
-          animationType="slide"
-          onRequestClose={() => setSelectedAssessment(null)}
-        >
-          <LinearGradient
-            colors={[
-              colors.backgroundStart,
-              colors.backgroundMiddle,
-              colors.backgroundEnd,
-            ]}
-            style={{ flex: 1 }}
-          >
-            <AppDecor />
-            <SafeAreaView style={{ flex: 1 }}>
-              <View style={styles.modalHeader}>
-                <View style={styles.modalHeaderCopy}>
-                  <Text style={styles.modalTitle}>Assessment Detail</Text>
-                  {modalMetaLine ? (
-                    <Text style={styles.modalSubtitle}>{modalMetaLine}</Text>
-                  ) : null}
-                </View>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => setSelectedAssessment(null)}
-                  style={styles.modalCloseBtn}
-                  hitSlop={8}
-                >
-                  <MaterialCommunityIcons
-                    name="close"
-                    size={21}
-                    color={colors.textPrimary}
-                  />
-                </TouchableOpacity>
-              </View>
-
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.modalScrollContent}
-              >
-                {selectedAssessment ? (
-                  <>
-                    <View style={styles.qaCard}>
-                      {selectedAssessment.question_text ? (
-                        <View>
-                          <Text style={styles.qaLabel}>Question</Text>
-                          <Text style={styles.qaText}>
-                            {selectedAssessment.question_text}
-                          </Text>
-                        </View>
-                      ) : null}
-                      {selectedAssessment.question_text &&
-                      selectedAssessment.answer_text ? (
-                        <View style={styles.qaDivider} />
-                      ) : null}
-                      {selectedAssessment.answer_text ? (
-                        <View>
-                          <Text style={styles.qaLabel}>Your answer</Text>
-                          <Text style={styles.qaText}>
-                            {selectedAssessment.answer_text}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    <AssessmentResultCard assessment={selectedAssessment} />
-                  </>
-                ) : null}
-              </ScrollView>
-            </SafeAreaView>
-          </LinearGradient>
-        </Modal>
       </SafeAreaView>
     </LinearGradient>
   );

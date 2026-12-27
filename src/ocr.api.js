@@ -84,6 +84,7 @@ export const extractTextFromImage = async ({
     headers: {
       "Content-Type": "multipart/form-data",
     },
+    transformRequest: (data) => data,
     timeout: 120000,
   });
 

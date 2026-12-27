@@ -1,18 +1,24 @@
 import api from "./api/axios.api.js";
+import { formatMathText } from "../lib/formatMathText.js";
 
 function normalizeQuizQuestion(raw) {
   if (!raw) return null;
   return {
     _id: String(raw._id ?? ""),
-    prompt: raw.prompt ?? "",
+    prompt: formatMathText(raw.prompt ?? ""),
     options: Array.isArray(raw.options)
       ? raw.options.map((option) => ({
           key: String(option?.key ?? ""),
-          text: option?.text ?? "",
+          text: formatMathText(option?.text ?? ""),
         }))
       : [],
     marks: Number(raw.marks ?? 0),
   };
+}
+
+function formatQuizLabel(value) {
+  if (typeof value !== "string") return "";
+  return value.trim().replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
 }
 
 /**
@@ -26,10 +32,10 @@ export function normalizeQuiz(raw) {
 
   return {
     _id: String(raw._id ?? ""),
-    title: raw.title ?? "",
+    title: formatQuizLabel(raw.title ?? ""),
     description: raw.description ?? "",
-    subject: raw.subject ?? "",
-    topic: raw.topic ?? "",
+    subject: formatQuizLabel(raw.subject ?? ""),
+    topic: formatQuizLabel(raw.topic ?? ""),
     instructions: raw.instructions ?? "",
     durationMinutes:
       typeof raw.durationMinutes === "number" ? raw.durationMinutes : Number(raw.durationMinutes ?? 0),
@@ -49,8 +55,13 @@ function normalizeAttemptQuestion(raw) {
 
   return {
     questionId: String(raw.questionId ?? raw._id ?? ""),
-    prompt: raw.prompt ?? "",
-    options: Array.isArray(raw.options) ? raw.options : [],
+    prompt: formatMathText(raw.prompt ?? ""),
+    options: Array.isArray(raw.options)
+      ? raw.options.map((option) => ({
+          ...option,
+          text: formatMathText(option?.text ?? ""),
+        }))
+      : [],
     selectedOption: raw.selectedOption ?? null,
     marks,
     correctOption: raw.correctOption ?? null,
@@ -77,9 +88,9 @@ export function normalizeAttempt(raw) {
     _id: id,
     attemptId: id,
     quizId: String(raw.quizId ?? ""),
-    quizTitle: raw.quizTitle ?? "",
-    subject: raw.subject ?? "",
-    topic: raw.topic ?? "",
+    quizTitle: formatQuizLabel(raw.quizTitle ?? ""),
+    subject: formatQuizLabel(raw.subject ?? ""),
+    topic: formatQuizLabel(raw.topic ?? ""),
     passingPercentage:
       typeof raw.passingPercentage === "number"
         ? raw.passingPercentage

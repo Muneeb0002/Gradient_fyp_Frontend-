@@ -25,11 +25,15 @@ allprojects {
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"
 
-if (System.getProperty('os.name').toLowerCase().contains('windows')) {
-  subprojects { sub ->
-    sub.plugins.withId('com.android.library') {
-      if (sub.name in ['react-native-worklets', 'react-native-reanimated']) {
-        sub.android.externalNativeBuild.cmake.buildStagingDirectory = new File("D:/cxx/${sub.name}")
+subprojects { subproject ->
+  if (!subproject.state.executed) {
+    subproject.plugins.withId("com.android.library") {
+      subproject.android {
+        externalNativeBuild {
+          cmake {
+            buildStagingDirectory = new File("D:/cxx/${subproject.name}")
+          }
+        }
       }
     }
   }

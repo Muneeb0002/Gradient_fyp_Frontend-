@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import BottomNavBar from "../components/shared/BottomNavBar";
 import { GlobalToast } from "../components/shared/AppToast";
 import {
   configureNotificationHandler,
@@ -52,10 +53,13 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <StatusBar style={mode === "light" ? "dark" : "light"} />
         <View style={styles.root}>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="index" options={{ animation: "fade" }} />
-            <Stack.Screen name="welcome" options={{ animation: "fade" }} />
-          </Stack>
+          <View style={styles.stackWrap}>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="index" options={{ animation: "fade" }} />
+              <Stack.Screen name="welcome" options={{ animation: "fade" }} />
+            </Stack>
+          </View>
+          <BottomNavBar />
         </View>
         <GlobalToast />
       </SafeAreaProvider>
@@ -68,5 +72,8 @@ const makeStyles = (colors) =>
     root: {
       flex: 1,
       backgroundColor: colors.backgroundStart,
+    },
+    stackWrap: {
+      flex: 1,
     },
   });

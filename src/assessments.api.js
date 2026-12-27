@@ -1,12 +1,10 @@
 import api from "./api/axios.api.js";
 
 export const ASSESSMENT_SUBJECTS = [
+  { value: "math", label: "Maths" },
   { value: "history", label: "History" },
   { value: "geography", label: "Geography" },
   { value: "economics", label: "Economics" },
-  { value: "islamiat", label: "Islamiat" },
-  { value: "physics", label: "Physics" },
-  { value: "math", label: "Math" },
 ];
 
 const VALID_SUBJECTS = new Set(ASSESSMENT_SUBJECTS.map((s) => s.value));
@@ -371,6 +369,24 @@ export function normalizeProgress(raw) {
     ),
   };
 }
+
+export const generateAssessmentQuestion = async ({
+  subject,
+  marks_available = 4,
+  topic = "",
+}) => {
+  const requestBody = {
+    subject: String(subject || "history").trim().toLowerCase(),
+    marks_available: Number(marks_available) || 4,
+  };
+  const cleanTopic = typeof topic === "string" ? topic.trim() : "";
+  if (cleanTopic) requestBody.topic = cleanTopic;
+
+  const response = await api.post("/assessments/question", requestBody, {
+    timeout: 60000,
+  });
+  return response.data?.data ?? response.data;
+};
 
 /**
  * Fetch the authenticated student's past assessment history.

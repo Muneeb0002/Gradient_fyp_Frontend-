@@ -22,12 +22,10 @@ import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 import { toast } from "../../src/store/useToastStore";
 
 const SUBJECT_PRESETS = [
+  { value: "math", label: "Maths", icon: "calculator-variant" },
   { value: "history", label: "History", icon: "book-open-page-variant" },
   { value: "geography", label: "Geography", icon: "earth" },
   { value: "economics", label: "Economics", icon: "chart-line" },
-  { value: "math", label: "Math", icon: "calculator-variant" },
-  { value: "physics", label: "Physics", icon: "atom" },
-  { value: "islamiat", label: "Islamiat", icon: "star-crescent" },
 ];
 
 const QUESTION_COUNT_PRESETS = [3, 5, 10, 15, 20];
@@ -63,7 +61,7 @@ export default function QuizzesScreen() {
   const colors = useThemeStore((s) => s.colors);
   const styles = useThemedStyles(makeStyles);
 
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState("math");
   const [topic, setTopic] = useState("");
   const [questionCount, setQuestionCount] = useState(5);
   const [difficulty, setDifficulty] = useState("medium");
@@ -71,15 +69,16 @@ export default function QuizzesScreen() {
   const { mutate, isPending } = useGenerateAiQuiz();
 
   const normalizedSubject = subject.trim().toLowerCase();
-  const canSubmit = Boolean(subject.trim() || topic.trim()) && !isPending;
-  const summarySubject = subject.trim() || "Any subject";
+  const canSubmit = Boolean(subject.trim()) && !isPending;
+  const selectedPreset = SUBJECT_PRESETS.find((item) => item.value === normalizedSubject);
+  const summarySubject = selectedPreset?.label || "Maths";
   const summaryTopic = topic.trim();
   const activeDifficulty =
     DIFFICULTY_OPTIONS.find((item) => item.value === difficulty) ||
     DIFFICULTY_OPTIONS[1];
 
   const handleToggleSubjectChip = (value) => {
-    setSubject((prev) => (prev.trim().toLowerCase() === value ? "" : value));
+    setSubject(value);
   };
 
   const handleSubjectChange = (text) => {
@@ -248,39 +247,6 @@ export default function QuizzesScreen() {
                     </TouchableOpacity>
                   );
                 })}
-              </View>
-
-              <Text style={styles.inputLabel}>Custom subject</Text>
-              <View style={styles.inputWrap}>
-                <MaterialCommunityIcons
-                  name="shape-outline"
-                  size={18}
-                  color={colors.textMuted}
-                  style={styles.inputLeadingIcon}
-                />
-                <TextInput
-                  value={subject}
-                  onChangeText={handleSubjectChange}
-                  editable={!isPending}
-                  placeholder="Or type any subject (e.g. Biology)"
-                  placeholderTextColor={colors.textMuted}
-                  style={styles.inputField}
-                  returnKeyType="next"
-                />
-                {subject.length > 0 && !isPending ? (
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => setSubject("")}
-                    hitSlop={8}
-                    style={styles.clearBtn}
-                  >
-                    <MaterialCommunityIcons
-                      name="close-circle"
-                      size={18}
-                      color={colors.textMuted}
-                    />
-                  </TouchableOpacity>
-                ) : null}
               </View>
 
               <Text style={[styles.inputLabel, styles.fieldSpacing]}>

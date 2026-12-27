@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -20,6 +20,39 @@ import { useQuizDetails, useSubmitQuizAttempt } from "../../../src/hooks/useQuiz
 import { useThemeStore, useThemedStyles } from "../../../src/store/useThemeStore";
 import { toast } from "../../../src/store/useToastStore";
 
+function getQuestionTimeLimitSeconds(quiz) {
+  if (!quiz) return null;
+  const difficulty = quiz.difficulty?.toLowerCase?.() || "";
+  const title = quiz.title || "";
+  const description = quiz.description || "";
+
+  if (
+    difficulty === "hard" ||
+    /\bhard\b/i.test(title) ||
+    /AI-generated hard quiz/i.test(description)
+  ) {
+    return 60;
+  }
+
+  if (
+    difficulty === "medium" ||
+    /\bmedium\b/i.test(title) ||
+    /AI-generated medium quiz/i.test(description)
+  ) {
+    return 45;
+  }
+
+  if (
+    difficulty === "easy" ||
+    /\beasy\b/i.test(title) ||
+    /AI-generated easy quiz/i.test(description)
+  ) {
+    return 30;
+  }
+
+  return null;
+}
+
 export default function QuizAttemptScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -31,9 +64,12 @@ export default function QuizAttemptScreen() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
+  const questionTimeLimit = getQuestionTimeLimitSeconds(quiz);
+  const [secondsLeft, setSecondsLeft] = useState(questionTimeLimit ?? 0);
   const colors = useThemeStore((s) => s.colors);
   const styles = useThemedStyles(makeStyles);
   const question = quiz?.questions[currentIndex];
+  const hasQuestionTimer = questionTimeLimit !== null;
   const answeredCount = Object.keys(answers).length;
   const unansweredCount = quiz
     ? quiz.questions.filter((item) => !answers[item._id]).length
@@ -42,7 +78,7 @@ export default function QuizAttemptScreen() {
     ? `You have ${unansweredCount} unanswered question${unansweredCount === 1 ? "" : "s"}. Submit anyway?`
     : "Are you ready to submit your answers?";
 
-  const saveAttemptAndOpenResult = async () => {
+  const saveAttemptAndOpenResult = useCallback(async () => {
     if (isSubmitting || !quiz) return;
 
     try {
@@ -67,7 +103,35 @@ export default function QuizAttemptScreen() {
         title: "Could not submit quiz",
       });
     }
-  };
+  }, [answers, isSubmitting, quiz, router, submitMutation]);
+
+  const autoSubmitRef = useRef(saveAttemptAndOpenResult);
+  autoSubmitRef.current = saveAttemptAndOpenResult;
+
+  useEffect(() => {
+    if (!hasQuestionTimer) return;
+    setSecondsLeft(questionTimeLimit);
+  }, [currentIndex, hasQuestionTimer, questionTimeLimit, quiz?._id]);
+
+  useEffect(() => {
+    if (!hasQuestionTimer || !question || isSubmitting || submitConfirmVisible) return;
+
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [hasQuestionTimer, question, isSubmitting, submitConfirmVisible]);
+
+  useEffect(() => {
+    if (!hasQuestionTimer || !quiz || !question || secondsLeft > 0) return;
+
+    if (currentIndex < quiz.questions.length - 1) {
+      setCurrentIndex((prev) => prev + 1);
+    } else {
+      void autoSubmitRef.current();
+    }
+  }, [currentIndex, hasQuestionTimer, question, quiz, secondsLeft]);
 
   const submitAttempt = () => {
     if (isSubmitting || !quiz) return;
@@ -240,14 +304,38 @@ export default function QuizAttemptScreen() {
                       QUESTION {currentIndex + 1}
                     </Text>
                   </View>
-                  {question.marks > 0 ? (
-                    <View style={styles.marksPill}>
-                      <Text style={styles.marksPillText}>
-                        {question.marks}{" "}
-                        {question.marks === 1 ? "mark" : "marks"}
-                      </Text>
-                    </View>
-                  ) : null}
+                  <View style={styles.questionMetaRight}>
+                    {hasQuestionTimer ? (
+                      <View
+                        style={[
+                          styles.timerPill,
+                          secondsLeft <= 5 && styles.timerPillUrgent,
+                        ]}
+                      >
+                        <MaterialCommunityIcons
+                          name="timer-outline"
+                          size={14}
+                          color={secondsLeft <= 5 ? colors.danger : colors.accent}
+                        />
+                        <Text
+                          style={[
+                            styles.timerPillText,
+                            secondsLeft <= 5 && styles.timerPillTextUrgent,
+                          ]}
+                        >
+                          {secondsLeft}s
+                        </Text>
+                      </View>
+                    ) : null}
+                    {question.marks > 0 ? (
+                      <View style={styles.marksPill}>
+                        <Text style={styles.marksPillText}>
+                          {question.marks}{" "}
+                          {question.marks === 1 ? "mark" : "marks"}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
 
                 <Text style={styles.questionPrompt}>{question.prompt}</Text>
@@ -475,6 +563,34 @@ const makeStyles = (colors) =>
       color: colors.accent,
       fontSize: 11.5,
       fontWeight: "800",
+    },
+    questionMetaRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    timerPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    timerPillUrgent: {
+      backgroundColor: "rgba(239, 68, 68, 0.12)",
+      borderColor: "rgba(239, 68, 68, 0.35)",
+    },
+    timerPillText: {
+      color: colors.accent,
+      fontSize: 11.5,
+      fontWeight: "800",
+    },
+    timerPillTextUrgent: {
+      color: colors.danger,
     },
     progressTrack: {
       height: 8,

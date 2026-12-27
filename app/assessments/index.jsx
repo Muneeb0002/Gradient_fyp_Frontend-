@@ -2,11 +2,10 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -19,15 +18,29 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AssessmentResultCard from "../../components/assessments/AssessmentResultCard";
 import AppDecor from "../../components/shared/AppDecor";
 import ScreenHeader from "../../components/shared/ScreenHeader";
+import {
+  ASSESSMENT_MARKS_PRESETS,
+  getWritingMinutesForMarks,
+  UPLOAD_GRACE_SECONDS,
+} from "../../constants/assessmentQuestions";
 import { getApiErrorMessage } from "../../lib/apiErrors";
-import { ASSESSMENT_SUBJECTS } from "../../src/assessments.api.js";
+import { formatMathText } from "../../lib/formatMathText";
+import {
+  ASSESSMENT_SUBJECTS,
+  generateAssessmentQuestion,
+} from "../../src/assessments.api.js";
 import { useEvaluateAssessment } from "../../src/hooks/useAssessments";
 import { useOcrExtract } from "../../src/hooks/useOcrExtract";
-import { MAX_OCR_IMAGE_BYTES, OCR_MODES } from "../../src/ocr.api.js";
+import { MAX_OCR_IMAGE_BYTES } from "../../src/ocr.api.js";
 import { useThemeStore, useThemedStyles } from "../../src/store/useThemeStore";
 import { toast } from "../../src/store/useToastStore";
 
-const MARKS_PRESETS = [2, 4, 6, 7, 10, 14];
+function formatClock(totalSeconds) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
 
 export default function AnswerAssessmentScreen() {
   const router = useRouter();
@@ -35,29 +48,71 @@ export default function AnswerAssessmentScreen() {
   const styles = useThemedStyles(makeStyles);
 
   const [subject, setSubject] = useState("history");
-  const [questionText, setQuestionText] = useState("");
-  const [answerText, setAnswerText] = useState("");
+  const [topicInput, setTopicInput] = useState("");
   const [marksAvailable, setMarksAvailable] = useState(4);
-  const [topicTag, setTopicTag] = useState("");
-  const [markingCriteria, setMarkingCriteria] = useState("");
-  const [showOptional, setShowOptional] = useState(false);
+  const [assignedItem, setAssignedItem] = useState(null);
+  const [isGeneratingQuestion, setIsGeneratingQuestion] = useState(false);
+  const [examPhase, setExamPhase] = useState("setup"); // setup | writing | grace | timeout_zero
+  const [secondsLeft, setSecondsLeft] = useState(
+    getWritingMinutesForMarks(4) * 60
+  );
+  const [answerText, setAnswerText] = useState("");
   const [result, setResult] = useState(null);
 
-  const [ocrMode, setOcrMode] = useState("auto");
   const [ocrMeta, setOcrMeta] = useState(null);
   const [ocrImageUri, setOcrImageUri] = useState("");
+  const [invalidImageAttempts, setInvalidImageAttempts] = useState(0);
 
   const { mutate, isPending } = useEvaluateAssessment();
   const { mutate: extractOcr, isPending: isOcrPending } = useOcrExtract();
 
   const isBusy = isPending || isOcrPending;
-  const canSubmit =
-    Boolean(questionText.trim()) && Boolean(answerText.trim()) && !isBusy;
+  const writingMinutes = getWritingMinutesForMarks(marksAvailable);
+  const canSubmit = Boolean(answerText.trim()) && !isBusy;
 
   const wordCount = answerText.trim()
     ? answerText.trim().split(/\s+/).length
     : 0;
-  const hasOptionalContext = Boolean(topicTag.trim() || markingCriteria.trim());
+
+  const handleSelectSubject = (nextSubject) => {
+    setSubject(nextSubject);
+  };
+
+  const handleSelectMarks = (nextMarks) => {
+    setMarksAvailable(nextMarks);
+  };
+
+  const handleStartExam = async () => {
+    if (isGeneratingQuestion) return;
+    setIsGeneratingQuestion(true);
+
+    try {
+      const generated = await generateAssessmentQuestion({
+        subject,
+        marks_available: marksAvailable,
+        topic: topicInput,
+      });
+      setAssignedItem({
+        topic: generated.topic_tag || topicInput.trim() || "General",
+        question: formatMathText(generated.question_text),
+      });
+      setAnswerText("");
+      setOcrMeta(null);
+      setOcrImageUri("");
+      setInvalidImageAttempts(0);
+      setResult(null);
+      setSecondsLeft(getWritingMinutesForMarks(marksAvailable) * 60);
+      setExamPhase("writing");
+    } catch (err) {
+      const message = getApiErrorMessage(
+        err,
+        "Could not generate question for this subject/topic."
+      );
+      toast.error(message, { title: "Cannot start assessment" });
+    } finally {
+      setIsGeneratingQuestion(false);
+    }
+  };
 
   const handlePickOcrImage = async (source) => {
     try {
@@ -78,7 +133,8 @@ export default function AnswerAssessmentScreen() {
 
       const pickerOptions = {
         mediaTypes: ["images"],
-        quality: 0.8,
+        quality: 0.5,
+        exif: false,
         allowsEditing: false,
       };
 
@@ -113,18 +169,34 @@ export default function AnswerAssessmentScreen() {
           mimeType: asset.mimeType,
           file: asset.file,
           fileSize: asset.fileSize,
-          mode: ocrMode,
+          mode: "handwriting",
         },
         {
           onSuccess: (ocrResult) => {
             const extracted = String(ocrResult?.raw_text ?? "").trim();
-            if (!extracted) {
-              toast.error(
-                "No text was detected in this image. Try a clearer photo or another OCR mode.",
-                { title: "No text found" }
-              );
+            const extractedWords = extracted ? extracted.split(/\s+/).length : 0;
+            const hasMathEquation = /\d/.test(extracted) && /[=+\-*/]/.test(extracted);
+            const isValidAnswer =
+              extracted.length >= 6 && (extractedWords >= 3 || hasMathEquation);
+            if (!isValidAnswer) {
+              setOcrImageUri("");
+              setOcrMeta(null);
+              const nextAttempts = invalidImageAttempts + 1;
+              setInvalidImageAttempts(nextAttempts);
+              if (nextAttempts >= 2) {
+                setExamPhase("invalid_zero");
+                toast.error("Two invalid images uploaded. Assessment marked 0.", {
+                  title: "Marked 0",
+                });
+              } else {
+                toast.error(
+                  "No valid answer text detected. Try again with a different handwritten image (1 attempt left).",
+                  { title: "Invalid image" }
+                );
+              }
               return;
             }
+            setInvalidImageAttempts(0);
             setAnswerText((prev) => {
               const existing = prev.trim();
               return existing ? `${prev}\n\n${extracted}` : extracted;
@@ -134,11 +206,30 @@ export default function AnswerAssessmentScreen() {
               language_detected: ocrResult.language_detected,
               processing_time_ms: ocrResult.processing_time_ms,
             });
-            toast.success("Text extracted from image", {
+            toast.success("Text extracted from image — you can submit anytime!", {
               title: "OCR complete",
             });
           },
           onError: (err) => {
+            const status = err?.response?.status;
+            if (status && status >= 400 && status < 500) {
+              setOcrImageUri("");
+              setOcrMeta(null);
+              const nextAttempts = invalidImageAttempts + 1;
+              setInvalidImageAttempts(nextAttempts);
+              if (nextAttempts >= 2) {
+                setExamPhase("invalid_zero");
+                toast.error("Two invalid images uploaded. Assessment marked 0.", {
+                  title: "Marked 0",
+                });
+                return;
+              }
+              toast.error(
+                "Invalid image file. Try again with a different handwritten image (1 attempt left).",
+                { title: "Invalid image" }
+              );
+              return;
+            }
             const message =
               err?.code === "ECONNABORTED"
                 ? "Text extraction timed out. Try a smaller or clearer image."
@@ -160,20 +251,11 @@ export default function AnswerAssessmentScreen() {
     setOcrImageUri("");
   };
 
-  const adjustMarks = (delta) => {
-    setMarksAvailable((prev) => Math.min(100, Math.max(1, prev + delta)));
-  };
-
-  const handleSubmit = () => {
-    const cleanQuestion = questionText.trim();
+  const handleSubmit = useCallback(() => {
+    const cleanQuestion = String(assignedItem?.question ?? "").trim();
     const cleanAnswer = answerText.trim();
 
-    if (!cleanQuestion) {
-      toast.error("Please enter the question.");
-      return;
-    }
-    if (!cleanAnswer) {
-      toast.error("Please enter your answer.");
+    if (!cleanQuestion || !cleanAnswer || isPending) {
       return;
     }
 
@@ -183,12 +265,12 @@ export default function AnswerAssessmentScreen() {
         question_text: cleanQuestion,
         answer_text: cleanAnswer,
         marks_available: marksAvailable,
-        marking_criteria: markingCriteria.trim(),
-        topic_tag: topicTag.trim(),
+        topic_tag: assignedItem?.topic || "",
       },
       {
         onSuccess: (assessment) => {
           toast.success("Answer evaluated!", { title: "Assessment ready" });
+          setExamPhase("setup");
           setResult(assessment);
         },
         onError: (err) => {
@@ -203,21 +285,62 @@ export default function AnswerAssessmentScreen() {
         },
       }
     );
-  };
+  }, [answerText, assignedItem, isPending, marksAvailable, mutate, subject]);
+
+  const submitRef = useRef(handleSubmit);
+  submitRef.current = handleSubmit;
+
+  useEffect(() => {
+    if (result) return;
+    if (examPhase !== "writing" && examPhase !== "grace") return;
+    if (isPending) return;
+
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [examPhase, isPending, result]);
+
+  useEffect(() => {
+    if (result || secondsLeft > 0) return;
+
+    if (examPhase === "writing") {
+      if (answerText.trim() && !isOcrPending) {
+        submitRef.current();
+      } else {
+        setExamPhase("grace");
+        setSecondsLeft(UPLOAD_GRACE_SECONDS);
+        toast.info("Writing time ended! 30 seconds left to upload your photo.", {
+          title: "Upload now",
+        });
+      }
+      return;
+    }
+
+    if (examPhase === "grace") {
+      if (isOcrPending) return;
+      if (answerText.trim()) {
+        submitRef.current();
+      } else {
+        setExamPhase("timeout_zero");
+      }
+    }
+  }, [answerText, examPhase, isOcrPending, result, secondsLeft]);
 
   const handleEditAndRetry = () => {
     setResult(null);
+    setExamPhase("setup");
   };
 
   const handleNewAssessment = () => {
-    setQuestionText("");
     setAnswerText("");
-    setTopicTag("");
-    setMarkingCriteria("");
-    setMarksAvailable(4);
     setOcrMeta(null);
     setOcrImageUri("");
+    setInvalidImageAttempts(0);
     setResult(null);
+    setAssignedItem(null);
+    setExamPhase("setup");
   };
 
   return (
@@ -227,252 +350,288 @@ export default function AnswerAssessmentScreen() {
     >
       <AppDecor />
       <SafeAreaView style={{ flex: 1 }}>
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
         >
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.scrollContent}
-          >
-            <ScreenHeader
-              onBack={() => router.back()}
-              title="Answer Assessment"
-              subtitle="Rubric-based marking and detailed feedback."
-              icon="file-check-outline"
+          <ScreenHeader
+            onBack={() => router.back()}
+            title="Answer Assessment"
+            subtitle="Timed handwritten exam with AI rubric marking."
+            icon="file-check-outline"
+          />
+
+          {result ? (
+            <AssessmentResultCard
+              assessment={result}
+              onEditAndRetry={handleEditAndRetry}
+              onNewAssessment={handleNewAssessment}
             />
+          ) : examPhase === "timeout_zero" || examPhase === "invalid_zero" ? (
+            <View style={styles.card}>
+              <View style={styles.timeoutIconBox}>
+                <MaterialCommunityIcons
+                  name={
+                    examPhase === "invalid_zero"
+                      ? "alert-circle-outline"
+                      : "timer-off-outline"
+                  }
+                  size={34}
+                  color={colors.danger}
+                />
+              </View>
+              <Text style={styles.timeoutTitle}>
+                {examPhase === "invalid_zero"
+                  ? "Invalid Images — 0 Marks"
+                  : "Time Expired — 0 Marks"}
+              </Text>
+              <Text style={styles.timeoutText}>
+                {examPhase === "invalid_zero"
+                  ? "Two invalid or unreadable images were uploaded. Please try again with a clear handwritten answer."
+                  : "You didn't submit any answer within the allowed time and 30s upload window."}
+              </Text>
+              <View style={styles.timeoutScoreBadge}>
+                <Text style={styles.timeoutScoreText}>
+                  Score: 0 / {marksAvailable}
+                </Text>
+              </View>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleNewAssessment}
+                style={[styles.primaryButton, { width: "100%", marginTop: 16 }]}
+              >
+                <Text style={styles.primaryButtonText}>
+                  Try Another Question
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : examPhase === "setup" ? (
+            <>
+              {/* Paper Setup Card */}
+              <View style={styles.card}>
+                <Text style={styles.kicker}>Paper setup</Text>
 
-            {result ? (
-              <AssessmentResultCard
-                assessment={result}
-                onEditAndRetry={handleEditAndRetry}
-                onNewAssessment={handleNewAssessment}
-              />
-            ) : (
-              <>
-                {/* Paper Setup Card */}
-                <View style={styles.card}>
-                  <Text style={styles.kicker}>Paper setup</Text>
-
-                  <Text style={styles.fieldLabel}>Subject</Text>
-                  <View style={styles.subjectWrap}>
-                    {ASSESSMENT_SUBJECTS.map((item) => {
-                      const selected = subject === item.value;
-                      return (
-                        <TouchableOpacity
-                          key={item.value}
-                          activeOpacity={0.78}
-                          disabled={isBusy}
-                          onPress={() => {
-                            setSubject(item.value);
-                          }}
-                          style={[
-                            styles.subjectPill,
-                            selected && styles.subjectPillSelected,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.subjectPillText,
-                              selected && styles.subjectPillTextSelected,
-                            ]}
-                          >
-                            {item.label}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-
-                  <View style={styles.divider} />
-
-                  <View style={styles.marksHeaderRow}>
-                    <View>
-                      <Text style={styles.marksTitle}>Marks available</Text>
-                      <Text style={styles.marksSub}>1 – 100</Text>
-                    </View>
-
-                    <View style={styles.stepperGroup}>
+                <Text style={styles.fieldLabel}>Subject</Text>
+                <View style={styles.subjectWrap}>
+                  {ASSESSMENT_SUBJECTS.map((item) => {
+                    const selected = subject === item.value;
+                    return (
                       <TouchableOpacity
-                        activeOpacity={0.72}
-                        disabled={isBusy || marksAvailable <= 1}
-                        onPress={() => adjustMarks(-1)}
+                        key={item.value}
+                        activeOpacity={0.78}
+                        onPress={() => handleSelectSubject(item.value)}
                         style={[
-                          styles.stepperBtn,
-                          (isBusy || marksAvailable <= 1) &&
-                            styles.stepperBtnDisabled,
+                          styles.subjectPill,
+                          selected && styles.subjectPillSelected,
                         ]}
                       >
-                        <MaterialCommunityIcons
-                          name="minus"
-                          size={17}
-                          color={
-                            isBusy || marksAvailable <= 1
-                              ? colors.textMuted
-                              : colors.textPrimary
-                          }
-                        />
-                      </TouchableOpacity>
-                      <View style={styles.stepperDivider} />
-                      <Text style={styles.stepperValue}>{marksAvailable}</Text>
-                      <View style={styles.stepperDivider} />
-                      <TouchableOpacity
-                        activeOpacity={0.72}
-                        disabled={isBusy || marksAvailable >= 100}
-                        onPress={() => adjustMarks(1)}
-                        style={[
-                          styles.stepperBtn,
-                          (isBusy || marksAvailable >= 100) &&
-                            styles.stepperBtnDisabled,
-                        ]}
-                      >
-                        <MaterialCommunityIcons
-                          name="plus"
-                          size={17}
-                          color={
-                            isBusy || marksAvailable >= 100
-                              ? colors.textMuted
-                              : colors.textPrimary
-                          }
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  <View style={styles.presetRow}>
-                    {MARKS_PRESETS.map((mark) => {
-                      const selected = marksAvailable === mark;
-                      return (
-                        <TouchableOpacity
-                          key={mark}
-                          activeOpacity={0.78}
-                          disabled={isBusy}
-                          onPress={() => {
-                            setMarksAvailable(mark);
-                          }}
+                        <Text
                           style={[
-                            styles.presetPill,
-                            selected && styles.presetPillSelected,
+                            styles.subjectPillText,
+                            selected && styles.subjectPillTextSelected,
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.presetPillText,
-                              selected && styles.presetPillTextSelected,
-                            ]}
-                          >
-                            {mark}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
+                          {item.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.divider} />
+
+                <View style={styles.marksHeaderRow}>
+                  <View>
+                    <Text style={styles.marksTitle}>Marks & Exam Time</Text>
+                    <Text style={styles.marksSub}>
+                      {writingMinutes} min writing + 30s upload window
+                    </Text>
+                  </View>
+                  <View style={styles.timeBadge}>
+                    <MaterialCommunityIcons
+                      name="timer-outline"
+                      size={15}
+                      color={colors.accent}
+                    />
+                    <Text style={styles.timeBadgeText}>
+                      {writingMinutes} min
+                    </Text>
                   </View>
                 </View>
 
-                {/* Exam Sheet Card */}
-                <View style={styles.card}>
-                  <View style={styles.labelRow}>
-                    <Text style={styles.kickerNoMargin}>Question</Text>
-                    <Text style={styles.labelMeta}>Required</Text>
+                <View style={styles.presetRow}>
+                  {ASSESSMENT_MARKS_PRESETS.map((mark) => {
+                    const selected = marksAvailable === mark;
+                    return (
+                      <TouchableOpacity
+                        key={mark}
+                        activeOpacity={0.78}
+                        onPress={() => handleSelectMarks(mark)}
+                        style={[
+                          styles.presetPill,
+                          selected && styles.presetPillSelected,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.presetPillText,
+                            selected && styles.presetPillTextSelected,
+                          ]}
+                        >
+                          {mark} marks
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.divider} />
+
+                <Text style={styles.fieldLabel}>Topic (optional)</Text>
+                <TextInput
+                  value={topicInput}
+                  onChangeText={setTopicInput}
+                  editable={!isGeneratingQuestion}
+                  placeholder="e.g. Khilafat, Rivers, Algebra, Inflation"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.input}
+                />
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                disabled={isGeneratingQuestion}
+                onPress={() => {
+                  void handleStartExam();
+                }}
+                style={[
+                  styles.primaryButton,
+                  isGeneratingQuestion && styles.primaryButtonDisabled,
+                ]}
+              >
+                {isGeneratingQuestion ? (
+                  <>
+                    <ActivityIndicator size="small" color={colors.buttonText} />
+                    <Text style={styles.primaryButtonText}>
+                      Generating question...
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <MaterialCommunityIcons
+                      name="play-circle-outline"
+                      size={20}
+                      color={colors.buttonText}
+                    />
+                    <Text style={styles.primaryButtonText}>
+                      Start Timed Assessment ({writingMinutes}m)
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              {/* Active Timer + Question Card */}
+              <View style={styles.card}>
+                <View style={styles.labelRow}>
+                  <View style={styles.examMetaBadge}>
+                    <Text style={styles.examMetaText}>
+                      {marksAvailable} Marks
+                    </Text>
                   </View>
-                  <TextInput
-                    value={questionText}
-                    onChangeText={(text) => {
-                      setQuestionText(text);
-                    }}
-                    editable={!isBusy}
-                    multiline
-                    textAlignVertical="top"
-                    placeholder="e.g. Explain one reason for the creation of Pakistan."
-                    placeholderTextColor={colors.textMuted}
-                    style={[styles.input, styles.questionInput]}
-                  />
+                  <View
+                    style={[
+                      styles.timerPill,
+                      (examPhase === "grace" || secondsLeft <= 30) &&
+                        styles.timerPillUrgent,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="timer-outline"
+                      size={16}
+                      color={
+                        examPhase === "grace" || secondsLeft <= 30
+                          ? colors.danger
+                          : colors.accent
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.timerPillText,
+                        (examPhase === "grace" || secondsLeft <= 30) &&
+                          styles.timerPillTextUrgent,
+                      ]}
+                    >
+                      {examPhase === "grace"
+                        ? `Upload: ${secondsLeft}s`
+                        : formatClock(secondsLeft)}
+                    </Text>
+                  </View>
+                </View>
 
-                  <View style={styles.divider} />
+                {examPhase === "grace" ? (
+                  <View style={styles.graceBanner}>
+                    <MaterialCommunityIcons
+                      name="alert-circle-outline"
+                      size={16}
+                      color={colors.danger}
+                    />
+                    <Text style={styles.graceBannerText}>
+                      Writing time is over! Upload your handwritten answer
+                      within {secondsLeft}s.
+                    </Text>
+                  </View>
+                ) : null}
 
-                  <View style={styles.labelRow}>
-                    <Text style={styles.kickerNoMargin}>Your answer</Text>
-                    <Text style={styles.labelMeta}>
-                      {wordCount} {wordCount === 1 ? "word" : "words"}
+                <Text style={styles.assignedQuestionText}>
+                  {assignedItem?.question}
+                </Text>
+
+                <View style={styles.divider} />
+
+                <View style={styles.labelRow}>
+                  <Text style={styles.kickerNoMargin}>
+                    Upload Handwritten Answer
+                  </Text>
+                  <Text style={styles.labelMeta}>
+                    {wordCount} {wordCount === 1 ? "word" : "words"}
+                  </Text>
+                </View>
+
+                {/* Handwritten Photo Upload (OCR) Toolbar */}
+                <View style={styles.ocrToolbar}>
+                  <View style={styles.ocrHeaderRow}>
+                    <MaterialCommunityIcons
+                      name="camera-document"
+                      size={16}
+                      color={colors.textSecondary}
+                    />
+                    <Text style={styles.ocrTitle}>
+                      Handwritten paper photo (Camera only)
                     </Text>
                   </View>
 
-                  {/* Import from Photo (OCR) Toolbar */}
-                  <View style={styles.ocrToolbar}>
-                    <View style={styles.ocrHeaderRow}>
+                  <View style={styles.ocrButtonsRow}>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      disabled={isBusy}
+                      onPress={() => handlePickOcrImage("camera")}
+                      style={[
+                        styles.ocrActionButton,
+                        isBusy && styles.ocrActionButtonDisabled,
+                      ]}
+                    >
                       <MaterialCommunityIcons
-                        name="text-recognition"
-                        size={16}
-                        color={colors.textSecondary}
+                        name="camera-outline"
+                        size={18}
+                        color={colors.accent}
                       />
-                      <Text style={styles.ocrTitle}>Import from photo</Text>
-                    </View>
-
-                    <View style={styles.segmentedTrack}>
-                      {OCR_MODES.map((item) => {
-                        const selected = ocrMode === item.value;
-                        return (
-                          <TouchableOpacity
-                            key={item.value}
-                            activeOpacity={0.78}
-                            disabled={isBusy}
-                            onPress={() => {
-                              setOcrMode(item.value);
-                            }}
-                            style={[
-                              styles.segmentItem,
-                              selected && styles.segmentItemSelected,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.segmentText,
-                                selected && styles.segmentTextSelected,
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {item.label}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-
-                    <View style={styles.ocrButtonsRow}>
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        disabled={isBusy}
-                        onPress={() => handlePickOcrImage("camera")}
-                        style={[
-                          styles.ocrActionButton,
-                          isBusy && styles.ocrActionButtonDisabled,
-                        ]}
-                      >
-                        <MaterialCommunityIcons
-                          name="camera-outline"
-                          size={17}
-                          color={colors.accent}
-                        />
-                        <Text style={styles.ocrActionButtonText}>Camera</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        disabled={isBusy}
-                        onPress={() => handlePickOcrImage("gallery")}
-                        style={[
-                          styles.ocrActionButton,
-                          isBusy && styles.ocrActionButtonDisabled,
-                        ]}
-                      >
-                        <MaterialCommunityIcons
-                          name="image-outline"
-                          size={17}
-                          color={colors.accent}
-                        />
-                        <Text style={styles.ocrActionButtonText}>Gallery</Text>
-                      </TouchableOpacity>
-                    </View>
+                      <Text style={styles.ocrActionButtonText}>
+                        Take Photo of Handwritten Answer
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
 
                     {isOcrPending ? (
                       <View style={styles.ocrLoadingRow}>
@@ -518,79 +677,14 @@ export default function AnswerAssessmentScreen() {
                     ) : null}
                   </View>
 
-                  <TextInput
-                    value={answerText}
-                    onChangeText={(text) => {
-                      setAnswerText(text);
-                    }}
-                    editable={!isBusy}
-                    multiline
-                    textAlignVertical="top"
-                    placeholder="Write your full answer here for rubric marking and feedback..."
-                    placeholderTextColor={colors.textMuted}
-                    style={[styles.input, styles.answerInput]}
-                  />
-                </View>
-
-                {/* Optional Context Disclosure */}
-                <View style={styles.disclosureCard}>
-                  <TouchableOpacity
-                    activeOpacity={0.78}
-                    disabled={isBusy}
-                    onPress={() => setShowOptional((prev) => !prev)}
-                    style={styles.optionalToggle}
-                  >
-                    <View style={styles.optionalHeaderText}>
-                      <Text style={styles.optionalToggleTitle}>
-                        Topic & Marking Criteria
+                  {answerText.trim() ? (
+                    <View style={styles.extractedPreviewBox}>
+                      <Text style={styles.extractedPreviewLabel}>
+                        Extracted Answer Preview
                       </Text>
-                      <Text
-                        style={[
-                          styles.optionalToggleSub,
-                          hasOptionalContext && styles.optionalActiveSub,
-                        ]}
-                      >
-                        {hasOptionalContext
-                          ? "Active"
-                          : "Optional rubric context"}
+                      <Text style={styles.extractedPreviewText}>
+                        {answerText}
                       </Text>
-                    </View>
-                    <MaterialCommunityIcons
-                      name={showOptional ? "chevron-up" : "chevron-down"}
-                      size={22}
-                      color={colors.textMuted}
-                    />
-                  </TouchableOpacity>
-
-                  {showOptional ? (
-                    <View style={styles.optionalFields}>
-                      <Text style={styles.fieldLabel}>Topic tag</Text>
-                      <TextInput
-                        value={topicTag}
-                        onChangeText={(text) => {
-                          setTopicTag(text);
-                        }}
-                        editable={!isBusy}
-                        placeholder="e.g. Pakistan Movement"
-                        placeholderTextColor={colors.textMuted}
-                        style={styles.input}
-                      />
-
-                      <Text style={[styles.fieldLabel, styles.fieldSpacing]}>
-                        Marking criteria
-                      </Text>
-                      <TextInput
-                        value={markingCriteria}
-                        onChangeText={(text) => {
-                          setMarkingCriteria(text);
-                        }}
-                        editable={!isBusy}
-                        multiline
-                        textAlignVertical="top"
-                        placeholder="e.g. Knowledge and explanation"
-                        placeholderTextColor={colors.textMuted}
-                        style={[styles.input, styles.criteriaInput]}
-                      />
                     </View>
                   ) : null}
                 </View>
@@ -617,7 +711,7 @@ export default function AnswerAssessmentScreen() {
                     </>
                   ) : (
                     <Text style={styles.primaryButtonText}>
-                      Evaluate Answer
+                      Submit & Evaluate Answer
                     </Text>
                   )}
                 </TouchableOpacity>
@@ -641,7 +735,6 @@ export default function AnswerAssessmentScreen() {
               </>
             )}
           </ScrollView>
-        </KeyboardAvoidingView>
       </SafeAreaView>
     </LinearGradient>
   );
@@ -1043,5 +1136,165 @@ const makeStyles = (colors) =>
       fontSize: 12,
       textAlign: "center",
       marginTop: 8,
+    },
+    timeBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    timeBadgeText: {
+      color: colors.accent,
+      fontSize: 12.5,
+      fontWeight: "800",
+    },
+    shuffleBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    shuffleBtnText: {
+      color: colors.accent,
+      fontSize: 12,
+      fontWeight: "700",
+    },
+    assignedQuestionText: {
+      color: colors.textPrimary,
+      fontSize: 15.5,
+      fontWeight: "700",
+      lineHeight: 23,
+      marginTop: 6,
+    },
+    assignedTopicText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "600",
+      marginTop: 8,
+    },
+    examMetaBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    examMetaText: {
+      color: colors.textPrimary,
+      fontSize: 12,
+      fontWeight: "800",
+    },
+    timerPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      borderRadius: 999,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    timerPillUrgent: {
+      backgroundColor: "rgba(239, 68, 68, 0.12)",
+      borderColor: "rgba(239, 68, 68, 0.35)",
+    },
+    timerPillText: {
+      color: colors.accent,
+      fontSize: 13.5,
+      fontWeight: "800",
+    },
+    timerPillTextUrgent: {
+      color: colors.danger,
+    },
+    graceBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      padding: 10,
+      borderRadius: 12,
+      backgroundColor: "rgba(239, 68, 68, 0.10)",
+      borderWidth: 1,
+      borderColor: "rgba(239, 68, 68, 0.30)",
+      marginTop: 8,
+      marginBottom: 6,
+    },
+    graceBannerText: {
+      flex: 1,
+      color: colors.danger,
+      fontSize: 12.5,
+      fontWeight: "700",
+      lineHeight: 17,
+    },
+    extractedPreviewBox: {
+      marginTop: 12,
+      padding: 12,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.cardBorder,
+    },
+    extractedPreviewLabel: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      marginBottom: 4,
+    },
+    extractedPreviewText: {
+      color: colors.textPrimary,
+      fontSize: 13.5,
+      lineHeight: 20,
+    },
+    timeoutIconBox: {
+      alignSelf: "center",
+      width: 64,
+      height: 64,
+      borderRadius: 20,
+      backgroundColor: "rgba(239, 68, 68, 0.12)",
+      borderWidth: 1,
+      borderColor: "rgba(239, 68, 68, 0.30)",
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 12,
+    },
+    timeoutTitle: {
+      color: colors.textPrimary,
+      fontSize: 18,
+      fontWeight: "800",
+      textAlign: "center",
+    },
+    timeoutText: {
+      color: colors.textSecondary,
+      fontSize: 13.5,
+      lineHeight: 20,
+      textAlign: "center",
+      marginTop: 6,
+    },
+    timeoutScoreBadge: {
+      alignSelf: "center",
+      marginTop: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: "rgba(239, 68, 68, 0.12)",
+      borderWidth: 1,
+      borderColor: "rgba(239, 68, 68, 0.30)",
+    },
+    timeoutScoreText: {
+      color: colors.danger,
+      fontSize: 14,
+      fontWeight: "800",
     },
   });

@@ -33,12 +33,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarShowLabel: true,
-        tabBarLabelStyle: styles.label,
-        safeAreaInsets: { bottom: 0 },
+        tabBarStyle: { display: "none" },
       }}
     >
       <Tabs.Screen
