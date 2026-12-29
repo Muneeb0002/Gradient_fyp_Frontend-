@@ -3,14 +3,10 @@ import { Platform } from "react-native";
 import api from "./api/axios.api.js";
 
 export const PAST_PAPER_SUBJECT_PRESETS = [
-  "Biology",
+  "Math",
   "History",
   "Geography",
   "Economics",
-  "Math",
-  "Physics",
-  "Chemistry",
-  "Islamiat",
 ];
 
 export const PAST_PAPER_SESSION_PRESETS = ["May June", "Oct Nov"];

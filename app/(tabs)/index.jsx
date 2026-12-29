@@ -1,4 +1,4 @@
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -94,9 +94,9 @@ export default function HomeTab() {
           <View style={styles.statCard}>
             <View style={styles.statTopRow}>
               <View style={styles.statIcon}>
-                <MaterialCommunityIcons
-                  name="chart-box-outline"
-                  size={24}
+                <Ionicons
+                  name="stats-chart-outline"
+                  size={22}
                   color={colors.accent}
                 />
               </View>
@@ -119,9 +119,9 @@ export default function HomeTab() {
 
           {/* Practice & AI Tools */}
           <View style={styles.sectionHeader}>
-            <MaterialCommunityIcons
-              name="lightning-bolt-outline"
-              size={20}
+            <Ionicons
+              name="school-outline"
+              size={19}
               color={colors.accent}
             />
             <Text style={styles.sectionTitle}>Practice & AI Tools</Text>
@@ -133,19 +133,18 @@ export default function HomeTab() {
               style={styles.practiceCardWrap}
             >
               <View style={styles.practiceCard}>
-                <View style={styles.practiceTopBar} />
                 <View style={styles.practiceBody}>
                   <View>
                     <View style={styles.practiceCardTop}>
                       <View style={styles.practiceIconBox}>
-                        <MaterialCommunityIcons
-                          name="clipboard-check-outline"
-                          size={22}
+                        <Ionicons
+                          name="checkbox-outline"
+                          size={21}
                           color={colors.accent}
                         />
                       </View>
                       <View style={styles.practicePill}>
-                        <Text style={styles.practicePillText}>AI + MCQs</Text>
+                        <Text style={styles.practicePillText}>MCQs</Text>
                       </View>
                     </View>
                     <Text style={styles.practiceTitle} numberOfLines={1}>
@@ -157,8 +156,8 @@ export default function HomeTab() {
                   </View>
                   <View style={styles.practiceFooter}>
                     <Text style={styles.practiceCta}>Open quizzes</Text>
-                    <MaterialCommunityIcons
-                      name="arrow-right"
+                    <Ionicons
+                      name="chevron-forward"
                       size={16}
                       color={colors.accent}
                     />
@@ -173,19 +172,18 @@ export default function HomeTab() {
               style={styles.practiceCardWrap}
             >
               <View style={styles.practiceCard}>
-                <View style={styles.practiceTopBar} />
                 <View style={styles.practiceBody}>
                   <View>
                     <View style={styles.practiceCardTop}>
                       <View style={styles.practiceIconBox}>
-                        <MaterialCommunityIcons
-                          name="file-check-outline"
-                          size={22}
+                        <Ionicons
+                          name="create-outline"
+                          size={21}
                           color={colors.accent}
                         />
                       </View>
                       <View style={styles.practicePill}>
-                        <Text style={styles.practicePillText}>OCR + AI</Text>
+                        <Text style={styles.practicePillText}>Marking</Text>
                       </View>
                     </View>
                     <Text style={styles.practiceTitle} numberOfLines={1}>
@@ -197,8 +195,8 @@ export default function HomeTab() {
                   </View>
                   <View style={styles.practiceFooter}>
                     <Text style={styles.practiceCta}>Evaluate now</Text>
-                    <MaterialCommunityIcons
-                      name="arrow-right"
+                    <Ionicons
+                      name="chevron-forward"
                       size={16}
                       color={colors.accent}
                     />
@@ -210,9 +208,9 @@ export default function HomeTab() {
 
           {/* Your subjects */}
           <View style={styles.sectionHeader}>
-            <MaterialCommunityIcons
-              name="view-grid-outline"
-              size={20}
+            <Ionicons
+              name="grid-outline"
+              size={18}
               color={colors.accent}
             />
             <Text style={styles.sectionTitle}>Your subjects</Text>
@@ -246,9 +244,9 @@ export default function HomeTab() {
 
           {/* Recent Activity / Chats */}
           <View style={[styles.sectionHeader, { marginTop: 14 }]}>
-            <MaterialCommunityIcons
-              name="message-outline"
-              size={20}
+            <Ionicons
+              name="chatbubble-ellipses-outline"
+              size={18}
               color={colors.accent}
             />
             <Text style={styles.sectionTitle}>Chats</Text>
@@ -427,11 +425,6 @@ const makeStyles = (colors) =>
       overflow: "hidden",
       minHeight: 164,
     },
-    practiceTopBar: {
-      height: 3,
-      width: "100%",
-      backgroundColor: colors.accent,
-    },
     practiceBody: {
       flex: 1,
       justifyContent: "space-between",
@@ -450,22 +443,22 @@ const makeStyles = (colors) =>
       borderRadius: 13,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.accentSoft,
+      backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
-      borderColor: colors.accentBorder,
+      borderColor: colors.cardBorder,
     },
     practicePill: {
-      paddingHorizontal: 8,
+      paddingHorizontal: 9,
       paddingVertical: 4,
       borderRadius: 999,
-      backgroundColor: colors.accentSoft,
+      backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
-      borderColor: colors.accentBorder,
+      borderColor: colors.cardBorder,
     },
     practicePillText: {
-      color: colors.accent,
-      fontSize: 10,
-      fontWeight: "800",
+      color: colors.textSecondary,
+      fontSize: 10.5,
+      fontWeight: "700",
       letterSpacing: 0.2,
     },
     practiceTitle: {

@@ -15,8 +15,8 @@ import { Platform } from "react-native";
 const api = axios.create({
   baseURL:
     Platform.OS === "android"
-      ? "http://192.168.137.121:7000/api"
-      : "http://192.168.137.121:7000/api",
+      ? "http://192.168.1.2:4000/api"
+      : "http://192.168.1.2:4000/api",
   timeout: 15000,
 });
 

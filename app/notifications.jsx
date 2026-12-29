@@ -1,24 +1,20 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   RefreshControl,
+  SectionList,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AppDecor from "../components/shared/AppDecor";
-import ScreenHeader from "../components/shared/ScreenHeader";
-import Typography from "../constants/Typography";
 import {
-  useMarkAllNotificationsRead,
-  useMarkNotificationRead,
-  useNotifications,
+    useMarkAllNotificationsRead,
+    useMarkNotificationRead,
+    useNotifications,
 } from "../src/hooks/useNotifications";
 import { useThemeStore, useThemedStyles } from "../src/store/useThemeStore";
 
@@ -30,12 +26,46 @@ function formatRelativeTime(isoDate) {
   const diffSec = Math.max(0, Math.floor((Date.now() - timeMs) / 1000));
   if (diffSec < 60) return "Just now";
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return `${diffMin}m`;
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffHr < 24) return `${diffHr}h`;
   const diffDay = Math.floor(diffHr / 24);
-  if (diffDay < 7) return `${diffDay}d ago`;
+  if (diffDay < 7) return `${diffDay}d`;
   return new Date(timeMs).toLocaleDateString();
+}
+
+function groupNotificationsByDate(list) {
+  if (!Array.isArray(list) || list.length === 0) return [];
+
+  const now = new Date();
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  ).getTime();
+  const weekAgo = startOfToday - 6 * 24 * 60 * 60 * 1000;
+
+  const today = [];
+  const thisWeek = [];
+  const earlier = [];
+
+  for (const item of list) {
+    const timeMs = item?.createdAt ? new Date(item.createdAt).getTime() : NaN;
+    if (!Number.isNaN(timeMs) && timeMs >= startOfToday) {
+      today.push(item);
+    } else if (!Number.isNaN(timeMs) && timeMs >= weekAgo) {
+      thisWeek.push(item);
+    } else {
+      earlier.push(item);
+    }
+  }
+
+  const sections = [];
+  if (today.length > 0) sections.push({ title: "Today", data: today });
+  if (thisWeek.length > 0)
+    sections.push({ title: "This week", data: thisWeek });
+  if (earlier.length > 0) sections.push({ title: "Earlier", data: earlier });
+  return sections;
 }
 
 export default function NotificationsScreen() {
@@ -56,6 +86,11 @@ export default function NotificationsScreen() {
     useMarkAllNotificationsRead();
   const [markingId, setMarkingId] = useState(null);
 
+  const sections = useMemo(
+    () => groupNotificationsByDate(notifications),
+    [notifications]
+  );
+
   useFocusEffect(
     useCallback(() => {
       if (hasJwt) {
@@ -72,132 +107,111 @@ export default function NotificationsScreen() {
     });
   };
 
+  const renderSectionHeader = ({ section }) => (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionHeaderText}>{section.title}</Text>
+    </View>
+  );
+
   const renderItem = ({ item }) => {
     const unread = !item?.isRead;
     const isBroadcast = item?.type === "broadcast";
     const timeLabel = formatRelativeTime(item?.createdAt);
+    const bodyText = item?.body ? String(item.body).trim() : "";
 
     return (
-      <TouchableOpacity activeOpacity={0.85} onPress={() => handlePressItem(item)}>
+      <TouchableOpacity
+        activeOpacity={0.72}
+        onPress={() => handlePressItem(item)}
+        style={[styles.row, unread && styles.rowUnread]}
+      >
         <View
           style={[
-            styles.itemCard,
-            unread ? styles.itemCardUnread : styles.itemCardRead,
+            styles.avatar,
+            unread ? styles.avatarUnread : styles.avatarRead,
           ]}
         >
-          <View style={[styles.itemIconBox, unread && styles.itemIconBoxUnread]}>
-            <MaterialCommunityIcons
-              name={isBroadcast ? "bullhorn-outline" : "bell-ring-outline"}
-              size={22}
-              color={unread ? colors.accent : colors.textMuted}
-            />
-          </View>
+          <Ionicons
+            name={isBroadcast ? "megaphone-outline" : "notifications-outline"}
+            size={18}
+            color={unread ? colors.accent : colors.textMuted}
+          />
+        </View>
 
-          <View style={styles.itemBodyCol}>
-            <View style={styles.itemTopRow}>
-              <Text
-                style={[styles.itemTitle, unread && styles.itemTitleUnread]}
-                numberOfLines={2}
-              >
-                {item?.title || "Notification"}
-              </Text>
+        <View style={styles.content}>
+          <View style={styles.topRow}>
+            <Text
+              style={[styles.title, unread && styles.titleUnread]}
+              numberOfLines={1}
+            >
+              {item?.title || "Notification"}
+            </Text>
+
+            <View style={styles.metaRight}>
+              {timeLabel ? (
+                <Text style={styles.timeText}>{timeLabel}</Text>
+              ) : null}
               {markingId === item?._id ? (
                 <ActivityIndicator size="small" color={colors.accent} />
               ) : unread ? (
                 <View style={styles.unreadDot} />
               ) : null}
             </View>
-
-            <Text style={styles.itemBody} numberOfLines={6}>
-              {item?.body || ""}
-            </Text>
-
-            <View style={styles.itemMetaRow}>
-              {timeLabel ? (
-                <Text style={styles.itemTime}>{timeLabel}</Text>
-              ) : (
-                <View />
-              )}
-              <Text style={unread ? styles.unreadTag : styles.readTag}>
-                {unread ? "Tap to mark read" : "Read"}
-              </Text>
-            </View>
           </View>
+
+          {bodyText ? (
+            <Text
+              style={[styles.bodyText, !unread && styles.bodyTextRead]}
+              numberOfLines={4}
+            >
+              {bodyText}
+            </Text>
+          ) : null}
         </View>
       </TouchableOpacity>
     );
   };
 
-  const subtitle =
-    unreadCount > 0
-      ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`
-      : "Announcements, updates, and alerts";
-
   return (
-    <LinearGradient
-      colors={[
-        colors.backgroundStart,
-        colors.backgroundMiddle,
-        colors.backgroundEnd,
-      ]}
-      style={styles.gradient}
-    >
-      <AppDecor />
+    <View style={styles.screen}>
       <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
-        <View style={styles.topSection}>
-          <ScreenHeader
-            onBack={() => router.back()}
-            title="Notifications"
-            subtitle={subtitle}
-            icon="bell-outline"
-            compact
-          />
+        <View style={styles.header}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => router.back()}
+            hitSlop={8}
+            style={styles.backBtn}
+          >
+            <Ionicons
+              name="chevron-back"
+              size={24}
+              color={colors.textPrimary}
+            />
+          </TouchableOpacity>
 
-          {notifications.length > 0 || unreadCount > 0 ? (
-            <View style={styles.actionBar}>
-              <View
-                style={[
-                  styles.statusPill,
-                  unreadCount > 0
-                    ? styles.statusPillUnread
-                    : styles.statusPillRead,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusPillText,
-                    unreadCount > 0
-                      ? styles.statusPillTextUnread
-                      : styles.statusPillTextRead,
-                  ]}
-                >
-                  {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
-                </Text>
-              </View>
+          <View style={styles.headerTitleWrap}>
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              Notifications
+            </Text>
+            {unreadCount > 0 ? (
+              <Text style={styles.headerSubtitle}>{unreadCount} unread</Text>
+            ) : null}
+          </View>
 
-              {unreadCount > 0 ? (
-                <TouchableOpacity
-                  activeOpacity={0.82}
-                  onPress={() => markAllRead()}
-                  disabled={isMarkingAll}
-                >
-                  <View style={styles.markAllBtn}>
-                    {isMarkingAll ? (
-                      <ActivityIndicator size="small" color={colors.accent} />
-                    ) : (
-                      <>
-                        <MaterialCommunityIcons
-                          name="check-all"
-                          size={16}
-                          color={colors.accent}
-                        />
-                        <Text style={styles.markAllText}>Mark all as read</Text>
-                      </>
-                    )}
-                  </View>
-                </TouchableOpacity>
-              ) : null}
-            </View>
+          {unreadCount > 0 ? (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => markAllRead()}
+              disabled={isMarkingAll}
+              hitSlop={8}
+              style={styles.markAllBtn}
+            >
+              {isMarkingAll ? (
+                <ActivityIndicator size="small" color={colors.accent} />
+              ) : (
+                <Text style={styles.markAllText}>Mark all read</Text>
+              )}
+            </TouchableOpacity>
           ) : null}
         </View>
 
@@ -205,43 +219,48 @@ export default function NotificationsScreen() {
           {isLoading && notifications.length === 0 ? (
             <View style={styles.stateBox}>
               <ActivityIndicator size="large" color={colors.accent} />
-              <Text style={styles.stateTitle}>Loading notifications...</Text>
+              <Text style={styles.stateSubtitle}>Loading notifications...</Text>
             </View>
           ) : isError && notifications.length === 0 ? (
             <View style={styles.stateBox}>
-              <View style={styles.stateIconWrap}>
-                <MaterialCommunityIcons
-                  name="wifi-off"
-                  size={34}
+              <View style={styles.stateIconCircle}>
+                <Ionicons
+                  name="cloud-offline-outline"
+                  size={24}
                   color={colors.textMuted}
                 />
               </View>
               <Text style={styles.stateTitle}>
-                Could not load notifications right now.
+                Couldn&apos;t load notifications
+              </Text>
+              <Text style={styles.stateSubtitle}>
+                Check your connection and try again.
               </Text>
               <TouchableOpacity
-                activeOpacity={0.85}
+                activeOpacity={0.82}
                 onPress={() => void refetch()}
+                style={styles.retryBtn}
               >
-                <View style={styles.retryBtn}>
-                  <Text style={styles.retryBtnText}>Retry</Text>
-                </View>
+                <Text style={styles.retryBtnText}>Try again</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <FlatList
-              data={notifications}
+            <SectionList
+              sections={sections}
               keyExtractor={(item, index) =>
                 item?._id ? String(item._id) : `notif-${index}`
               }
+              renderSectionHeader={renderSectionHeader}
               renderItem={renderItem}
+              ItemSeparatorComponent={() => <View style={styles.separator} />}
+              stickySectionHeadersEnabled={false}
+              showsVerticalScrollIndicator={false}
               style={styles.list}
               contentContainerStyle={
-                notifications.length === 0
+                sections.length === 0
                   ? styles.emptyListContent
                   : styles.listContent
               }
-              showsVerticalScrollIndicator={false}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefetching}
@@ -251,16 +270,16 @@ export default function NotificationsScreen() {
               }
               ListEmptyComponent={
                 <View style={styles.stateBox}>
-                  <View style={styles.stateIconWrap}>
-                    <MaterialCommunityIcons
-                      name="bell-sleep-outline"
-                      size={36}
+                  <View style={styles.stateIconCircle}>
+                    <Ionicons
+                      name="notifications-off-outline"
+                      size={24}
                       color={colors.textMuted}
                     />
                   </View>
                   <Text style={styles.stateTitle}>No notifications yet</Text>
                   <Text style={styles.stateSubtitle}>
-                    Announcements and study alerts will appear here.
+                    Announcements and study alerts will show up here.
                   </Text>
                 </View>
               }
@@ -268,68 +287,59 @@ export default function NotificationsScreen() {
           )}
         </View>
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 }
 
 const makeStyles = (colors) =>
   StyleSheet.create({
-    gradient: {
+    screen: {
       flex: 1,
+      backgroundColor: colors.backgroundStart,
     },
     safe: {
       flex: 1,
     },
-    topSection: {
-      paddingHorizontal: 20,
-      paddingTop: 12,
-    },
-    actionBar: {
+    header: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
-      marginTop: 12,
-      marginBottom: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      backgroundColor: colors.backgroundStart,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.cardBorder,
     },
-    statusPill: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 999,
-      borderWidth: 1,
+    backBtn: {
+      width: 38,
+      height: 38,
+      alignItems: "center",
+      justifyContent: "center",
     },
-    statusPillUnread: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentBorder,
+    headerTitleWrap: {
+      flex: 1,
+      marginLeft: 4,
+      minWidth: 0,
     },
-    statusPillRead: {
-      backgroundColor: colors.surfaceAlt,
-      borderColor: colors.cardBorder,
+    headerTitle: {
+      color: colors.textPrimary,
+      fontSize: 19,
+      fontWeight: "700",
+      letterSpacing: -0.3,
     },
-    statusPillText: {
-      fontSize: 12,
-      fontWeight: "800",
-    },
-    statusPillTextUnread: {
-      color: colors.accent,
-    },
-    statusPillTextRead: {
+    headerSubtitle: {
       color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "500",
+      marginTop: 1,
     },
     markAllBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 12,
-      backgroundColor: colors.accentSoft,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
+      paddingVertical: 6,
+      paddingHorizontal: 6,
     },
     markAllText: {
       color: colors.accent,
-      fontSize: 12.5,
-      fontWeight: "700",
+      fontSize: 13.5,
+      fontWeight: "600",
     },
     body: {
       flex: 1,
@@ -338,114 +348,112 @@ const makeStyles = (colors) =>
       flex: 1,
     },
     listContent: {
-      paddingHorizontal: 20,
-      paddingTop: 8,
-      paddingBottom: 40,
-      gap: 12,
+      paddingBottom: 36,
     },
     emptyListContent: {
       flexGrow: 1,
       paddingHorizontal: 24,
       justifyContent: "center",
     },
-    itemCard: {
+    sectionHeader: {
+      paddingHorizontal: 18,
+      paddingTop: 18,
+      paddingBottom: 8,
+    },
+    sectionHeaderText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "700",
+      letterSpacing: 0.4,
+      textTransform: "uppercase",
+    },
+    row: {
       flexDirection: "row",
       alignItems: "flex-start",
-      padding: 15,
-      borderRadius: 18,
-      borderWidth: 1,
+      paddingHorizontal: 18,
+      paddingVertical: 14,
       gap: 12,
+      backgroundColor: "transparent",
     },
-    itemCardUnread: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentBorder,
-    },
-    itemCardRead: {
+    rowUnread: {
       backgroundColor: colors.surface,
-      borderColor: colors.cardBorder,
     },
-    itemIconBox: {
-      width: 42,
-      height: 42,
-      borderRadius: 14,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
+    avatar: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
       alignItems: "center",
       justifyContent: "center",
     },
-    itemIconBoxUnread: {
-      borderColor: colors.accentBorder,
+    avatarUnread: {
+      backgroundColor: colors.accentSoft,
     },
-    itemBodyCol: {
+    avatarRead: {
+      backgroundColor: colors.surfaceAlt,
+    },
+    content: {
       flex: 1,
       minWidth: 0,
     },
-    itemTopRow: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      justifyContent: "space-between",
-      gap: 10,
-      marginBottom: 4,
-    },
-    itemTitle: {
-      color: colors.textSecondary,
-      ...Typography.cardTitle,
-      fontSize: 15,
-      flex: 1,
-    },
-    itemTitleUnread: {
-      color: colors.textPrimary,
-      fontWeight: "800",
-    },
-    unreadDot: {
-      width: 9,
-      height: 9,
-      borderRadius: 4.5,
-      backgroundColor: colors.accent,
-      marginTop: 5,
-    },
-    itemBody: {
-      color: colors.textSecondary,
-      ...Typography.bodySmall,
-      fontSize: 13.5,
-      lineHeight: 20,
-    },
-    itemMetaRow: {
+    topRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      marginTop: 10,
+      gap: 8,
+      marginBottom: 3,
     },
-    itemTime: {
-      color: colors.textMuted,
-      fontSize: 11.5,
-      fontWeight: "600",
+    title: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: 14.5,
+      fontWeight: "500",
     },
-    unreadTag: {
-      color: colors.accent,
-      fontSize: 11.5,
+    titleUnread: {
+      color: colors.textPrimary,
       fontWeight: "700",
     },
-    readTag: {
+    metaRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      flexShrink: 0,
+    },
+    timeText: {
       color: colors.textMuted,
-      fontSize: 11.5,
-      fontWeight: "600",
+      fontSize: 12,
+      fontWeight: "500",
+    },
+    unreadDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.accent,
+    },
+    bodyText: {
+      color: colors.textSecondary,
+      fontSize: 13.5,
+      lineHeight: 19.5,
+    },
+    bodyTextRead: {
+      color: colors.textMuted,
+    },
+    separator: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.cardBorder,
+      marginLeft: 68,
     },
     stateBox: {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: 28,
-      gap: 12,
+      gap: 10,
     },
-    stateIconWrap: {
-      width: 68,
-      height: 68,
-      borderRadius: 22,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
+    stateIconCircle: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: colors.surfaceAlt,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: 4,
@@ -457,22 +465,21 @@ const makeStyles = (colors) =>
       textAlign: "center",
     },
     stateSubtitle: {
-      color: colors.textSecondary,
-      fontSize: 14,
+      color: colors.textMuted,
+      fontSize: 13.5,
       textAlign: "center",
       lineHeight: 20,
     },
     retryBtn: {
-      marginTop: 4,
-      paddingHorizontal: 22,
-      paddingVertical: 11,
-      borderRadius: 14,
-      backgroundColor: colors.primary,
+      marginTop: 6,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      borderRadius: 12,
+      backgroundColor: colors.accent,
     },
     retryBtnText: {
       color: colors.buttonText,
-      fontWeight: "800",
       fontSize: 14,
+      fontWeight: "600",
     },
   });
-

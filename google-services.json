@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "973686442370-372t62kal9o3unkn5u2a4k5oe6o7673a.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.muneeb0002.gradiant",
+            "certificate_hash": "69863ccace1183d85acd44c635b8b0fc52eb7eb2"
+          }
+        },
+        {
           "client_id": "973686442370-ohuuap2rhpfd1r6rqf52cjt1qhlr319d.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

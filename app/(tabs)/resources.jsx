@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "expo-router";
@@ -30,6 +30,13 @@ import { toast } from "../../src/store/useToastStore";
 
 const PAGE_LIMIT = 20;
 
+const SUBJECT_ICON_MAP = {
+  Math: "calculator-outline",
+  History: "book-outline",
+  Geography: "globe-outline",
+  Economics: "trending-up-outline",
+};
+
 function formatFileSize(bytes) {
   const num = Number(bytes ?? 0);
   if (!Number.isFinite(num) || num <= 0) return "";
@@ -53,31 +60,25 @@ function formatUploadDate(value) {
 function getFileTypeMeta(paper, colors) {
   if (paper?.isPdf) {
     return {
-      icon: "file-pdf-box",
+      icon: "document-text-outline",
       label: "PDF",
-      actionLabel: "View PDF",
       iconColor: colors.danger,
       bg: colors.dangerSoft,
-      border: colors.dangerBorder,
     };
   }
   if (paper?.isImage) {
     return {
-      icon: "file-image-outline",
+      icon: "image-outline",
       label: "IMG",
-      actionLabel: "View Image",
       iconColor: colors.accent,
       bg: colors.accentSoft,
-      border: colors.accentBorder,
     };
   }
   return {
-    icon: "file-document-outline",
+    icon: "document-outline",
     label: "FILE",
-    actionLabel: "Open File",
     iconColor: colors.textSecondary,
     bg: colors.surfaceAlt,
-    border: colors.cardBorder,
   };
 }
 
@@ -264,20 +265,7 @@ export default function ResourcesScreen() {
     >
       <AppDecor />
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching && !isLoading}
-              onRefresh={() => {
-                void refetch();
-              }}
-              tintColor={colors.accent}
-            />
-          }
-        >
+        <View style={styles.fixedHeader}>
           {/* Header Row */}
           <View style={styles.headerRow}>
             <View style={styles.headerCopy}>
@@ -334,6 +322,11 @@ export default function ResourcesScreen() {
                 !subject && styles.subjectPillSelected,
               ]}
             >
+              <Ionicons
+                name="grid-outline"
+                size={15}
+                color={!subject ? colors.buttonText : colors.accent}
+              />
               <Text
                 style={[
                   styles.subjectPillText,
@@ -356,6 +349,11 @@ export default function ResourcesScreen() {
                     selected && styles.subjectPillSelected,
                   ]}
                 >
+                  <Ionicons
+                    name={SUBJECT_ICON_MAP[item] || "document-text-outline"}
+                    size={15}
+                    color={selected ? colors.buttonText : colors.accent}
+                  />
                   <Text
                     style={[
                       styles.subjectPillText,
@@ -368,6 +366,23 @@ export default function ResourcesScreen() {
               );
             })}
           </ScrollView>
+        </View>
+
+        <ScrollView
+          style={styles.scrollView}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching && !isLoading}
+              onRefresh={() => {
+                void refetch();
+              }}
+              tintColor={colors.accent}
+            />
+          }
+        >
 
           {/* Collapsible Filter Panel */}
           {filtersOpen ? (
@@ -378,7 +393,7 @@ export default function ResourcesScreen() {
               <TextInput
                 value={draftSubject}
                 onChangeText={setDraftSubject}
-                placeholder="e.g. Biology, Computer Science"
+                placeholder="e.g. Math, History, Economics"
                 placeholderTextColor={colors.textMuted}
                 style={styles.input}
                 returnKeyType="next"
@@ -574,139 +589,87 @@ export default function ResourcesScreen() {
                   const dateLabel = formatUploadDate(paper.uploadedAt);
                   const displayTitle =
                     paper.title || paper.filename || "Past Paper";
-                  const subtitleParts = [paper.subject, paper.paperCode].filter(
-                    Boolean
-                  );
+                  const primaryMeta = [
+                    paper.subject,
+                    paper.paperCode,
+                    paper.year,
+                    paper.session,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  const secondaryMeta = [
+                    typeMeta.label,
+                    sizeLabel,
+                    dateLabel,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
 
                   return (
                     <TouchableOpacity
                       key={paper._id}
-                      activeOpacity={0.85}
+                      activeOpacity={0.78}
                       disabled={Boolean(openingPaperId)}
                       onPress={() => {
                         void handleOpenPaper(paper);
                       }}
                       style={styles.paperCard}
                     >
-                      <View style={styles.paperTopRow}>
-                        <View
-                          style={[
-                            styles.fileIconBox,
-                            {
-                              backgroundColor: typeMeta.bg,
-                              borderColor: typeMeta.border,
-                            },
-                          ]}
-                        >
-                          <MaterialCommunityIcons
-                            name={typeMeta.icon}
-                            size={24}
-                            color={typeMeta.iconColor}
-                          />
-                        </View>
-
-                        <View style={styles.paperInfo}>
-                          <Text style={styles.paperTitle} numberOfLines={2}>
-                            {displayTitle}
-                          </Text>
-                          {subtitleParts.length > 0 ? (
-                            <Text style={styles.paperSub} numberOfLines={1}>
-                              {subtitleParts.join(" · ")}
-                            </Text>
-                          ) : null}
-                        </View>
-
-                        <View
-                          style={[
-                            styles.typeBadge,
-                            {
-                              backgroundColor: typeMeta.bg,
-                              borderColor: typeMeta.border,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.typeBadgeText,
-                              { color: typeMeta.iconColor },
-                            ]}
-                          >
-                            {typeMeta.label}
-                          </Text>
-                        </View>
+                      <View
+                        style={[
+                          styles.fileIconBox,
+                          { backgroundColor: typeMeta.bg },
+                        ]}
+                      >
+                        <Ionicons
+                          name={typeMeta.icon}
+                          size={21}
+                          color={typeMeta.iconColor}
+                        />
                       </View>
 
-                      <View style={styles.metaChipsRow}>
-                        {paper.year ? (
-                          <View style={styles.metaChip}>
-                            <MaterialCommunityIcons
-                              name="calendar-outline"
-                              size={12}
-                              color={colors.textMuted}
-                            />
-                            <Text style={styles.metaChipText}>{paper.year}</Text>
-                          </View>
-                        ) : null}
-                        {paper.session ? (
-                          <View style={styles.metaChip}>
-                            <MaterialCommunityIcons
-                              name="clock-outline"
-                              size={12}
-                              color={colors.textMuted}
-                            />
-                            <Text style={styles.metaChipText}>
-                              {paper.session}
-                            </Text>
-                          </View>
-                        ) : null}
-                        {sizeLabel ? (
-                          <View style={styles.metaChip}>
-                            <MaterialCommunityIcons
-                              name="file-outline"
-                              size={12}
-                              color={colors.textMuted}
-                            />
-                            <Text style={styles.metaChipText}>{sizeLabel}</Text>
-                          </View>
-                        ) : null}
-                      </View>
-
-                      <View style={styles.paperFooter}>
-                        <Text style={styles.dateText}>
-                          {dateLabel ? `Uploaded ${dateLabel}` : paper.filename}
+                      <View style={styles.paperInfo}>
+                        <Text style={styles.paperTitle} numberOfLines={2}>
+                          {displayTitle}
                         </Text>
+                        {primaryMeta ? (
+                          <Text
+                            style={styles.paperMetaPrimary}
+                            numberOfLines={1}
+                          >
+                            {primaryMeta}
+                          </Text>
+                        ) : null}
+                        {secondaryMeta ? (
+                          <Text
+                            style={styles.paperMetaSecondary}
+                            numberOfLines={1}
+                          >
+                            {secondaryMeta}
+                          </Text>
+                        ) : null}
+                      </View>
 
-                        <View
-                          style={[
-                            styles.openBtn,
-                            isDownloading && styles.openBtnBusy,
-                          ]}
-                        >
-                          {isDownloading ? (
-                            <>
-                              <ActivityIndicator
-                                size="small"
-                                color={colors.accent}
-                              />
-                              <Text style={styles.openBtnBusyText}>
-                                {downloadProgress !== null
-                                  ? `${downloadProgress}%`
-                                  : "Opening..."}
+                      <View style={styles.paperTrailing}>
+                        {isDownloading ? (
+                          <>
+                            <ActivityIndicator
+                              size="small"
+                              color={colors.accent}
+                            />
+                            {downloadProgress !== null ? (
+                              <Text style={styles.progressText}>
+                                {downloadProgress}%
                               </Text>
-                            </>
-                          ) : (
-                            <>
-                              <Text style={styles.openBtnText}>
-                                {typeMeta.actionLabel}
-                              </Text>
-                              <MaterialCommunityIcons
-                                name="chevron-right"
-                                size={16}
-                                color={colors.accent}
-                              />
-                            </>
-                          )}
-                        </View>
+                            ) : null}
+                          </>
+                        ) : (
+                          <Ionicons
+                            name="chevron-forward"
+                            size={18}
+                            color={colors.textMuted}
+                          />
+                        )}
                       </View>
                     </TouchableOpacity>
                   );
@@ -853,9 +816,18 @@ export default function ResourcesScreen() {
 
 const makeStyles = (colors) =>
   StyleSheet.create({
+    fixedHeader: {
+      paddingTop: 12,
+      paddingBottom: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.cardBorder,
+    },
+    scrollView: {
+      flex: 1,
+    },
     scrollContent: {
       paddingHorizontal: 20,
-      paddingTop: 12,
+      paddingTop: 14,
       paddingBottom: 112,
     },
     headerRow: {
@@ -863,7 +835,8 @@ const makeStyles = (colors) =>
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
-      marginBottom: 16,
+      paddingHorizontal: 20,
+      marginBottom: 14,
       paddingTop: 4,
     },
     headerCopy: {
@@ -913,24 +886,47 @@ const makeStyles = (colors) =>
     subjectRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      paddingBottom: 14,
+      gap: 9,
+      paddingHorizontal: 20,
+      paddingTop: 2,
+      paddingBottom: 2,
     },
     subjectPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
       paddingHorizontal: 14,
-      paddingVertical: 7,
-      borderRadius: 999,
+      paddingVertical: 9,
+      borderRadius: 14,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.black,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 4,
+        },
+        android: { elevation: 1 },
+      }),
     },
     subjectPillSelected: {
       backgroundColor: colors.accent,
       borderColor: colors.accent,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.accent,
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.22,
+          shadowRadius: 6,
+        },
+        android: { elevation: 3 },
+      }),
     },
     subjectPillText: {
-      color: colors.textSecondary,
-      fontSize: 12.5,
+      color: colors.textPrimary,
+      fontSize: 13,
       fontWeight: "600",
     },
     subjectPillTextSelected: {
@@ -1083,36 +1079,34 @@ const makeStyles = (colors) =>
       fontWeight: "700",
     },
     paperList: {
-      gap: 11,
+      gap: 10,
     },
     paperCard: {
-      padding: 15,
-      borderRadius: 16,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 13,
+      paddingHorizontal: 14,
+      borderRadius: 15,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
       ...Platform.select({
         ios: {
           shadowColor: colors.black,
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.06,
-          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.04,
+          shadowRadius: 4,
         },
-        android: { elevation: 2 },
+        android: { elevation: 1 },
       }),
     },
-    paperTopRow: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: 12,
-    },
     fileIconBox: {
-      width: 44,
-      height: 44,
+      width: 42,
+      height: 42,
       borderRadius: 12,
       alignItems: "center",
       justifyContent: "center",
-      borderWidth: 1,
     },
     paperInfo: {
       flex: 1,
@@ -1120,88 +1114,31 @@ const makeStyles = (colors) =>
     },
     paperTitle: {
       color: colors.textPrimary,
-      fontSize: 15,
-      lineHeight: 20,
-      fontWeight: "700",
+      fontSize: 14.5,
+      lineHeight: 19,
+      fontWeight: "600",
     },
-    paperSub: {
+    paperMetaPrimary: {
       color: colors.textSecondary,
       fontSize: 12.5,
       marginTop: 2,
     },
-    typeBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 7,
-      borderWidth: 1,
-    },
-    typeBadgeText: {
-      fontSize: 10.5,
-      fontWeight: "800",
-      letterSpacing: 0.4,
-    },
-    metaChipsRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 7,
-      marginTop: 12,
-    },
-    metaChip: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 9,
-      paddingVertical: 4,
-      borderRadius: 8,
-      backgroundColor: colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-    },
-    metaChipText: {
-      color: colors.textSecondary,
-      fontSize: 11.5,
-      fontWeight: "600",
-    },
-    paperFooter: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 10,
-      marginTop: 12,
-      paddingTop: 11,
-      borderTopWidth: 1,
-      borderTopColor: colors.rowDivider,
-    },
-    dateText: {
-      flex: 1,
+    paperMetaSecondary: {
       color: colors.textMuted,
       fontSize: 11.5,
-      fontWeight: "500",
+      marginTop: 2,
     },
-    openBtn: {
-      flexDirection: "row",
+    paperTrailing: {
       alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 11,
-      paddingVertical: 6,
-      borderRadius: 9,
-      backgroundColor: colors.accentSoft,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
+      justifyContent: "center",
+      minWidth: 24,
+      paddingLeft: 2,
     },
-    openBtnBusy: {
-      paddingHorizontal: 10,
-    },
-    openBtnText: {
+    progressText: {
       color: colors.accent,
-      fontSize: 12,
+      fontSize: 10,
       fontWeight: "700",
-    },
-    openBtnBusyText: {
-      color: colors.accent,
-      fontSize: 11.5,
-      fontWeight: "700",
-      marginLeft: 2,
+      marginTop: 2,
     },
     stateCard: {
       alignItems: "center",

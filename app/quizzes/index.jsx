@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -34,22 +34,59 @@ const DIFFICULTY_OPTIONS = [
   {
     value: "easy",
     label: "Easy",
-    hint: "Basics",
-    icon: "speedometer-slow",
+    icon: "leaf-outline",
   },
   {
     value: "medium",
     label: "Medium",
-    hint: "Standard",
-    icon: "speedometer-medium",
+    icon: "flash-outline",
   },
   {
     value: "hard",
     label: "Hard",
-    hint: "Advanced",
-    icon: "speedometer",
+    icon: "flame-outline",
   },
 ];
+
+function getDifficultyPalette(value, isDark) {
+  if (value === "easy") {
+    return isDark
+      ? {
+          color: "#34D399",
+          bg: "rgba(52, 211, 153, 0.14)",
+          border: "rgba(52, 211, 153, 0.4)",
+        }
+      : {
+          color: "#059669",
+          bg: "rgba(5, 150, 105, 0.1)",
+          border: "rgba(5, 150, 105, 0.35)",
+        };
+  }
+  if (value === "hard") {
+    return isDark
+      ? {
+          color: "#FB7185",
+          bg: "rgba(251, 113, 133, 0.14)",
+          border: "rgba(251, 113, 133, 0.4)",
+        }
+      : {
+          color: "#E11D48",
+          bg: "rgba(225, 29, 72, 0.1)",
+          border: "rgba(225, 29, 72, 0.35)",
+        };
+  }
+  return isDark
+    ? {
+        color: "#FBBF24",
+        bg: "rgba(251, 191, 36, 0.14)",
+        border: "rgba(251, 191, 36, 0.4)",
+      }
+    : {
+        color: "#D97706",
+        bg: "rgba(217, 119, 6, 0.1)",
+        border: "rgba(217, 119, 6, 0.35)",
+      };
+}
 
 function formatDifficultyLabel(value) {
   if (!value) return "Medium";
@@ -59,6 +96,8 @@ function formatDifficultyLabel(value) {
 export default function QuizzesScreen() {
   const router = useRouter();
   const colors = useThemeStore((s) => s.colors);
+  const mode = useThemeStore((s) => s.mode);
+  const isDark = mode !== "light";
   const styles = useThemedStyles(makeStyles);
 
   const [subject, setSubject] = useState("math");
@@ -76,6 +115,7 @@ export default function QuizzesScreen() {
   const activeDifficulty =
     DIFFICULTY_OPTIONS.find((item) => item.value === difficulty) ||
     DIFFICULTY_OPTIONS[1];
+  const activeDifficultyPalette = getDifficultyPalette(difficulty, isDark);
 
   const handleToggleSubjectChip = (value) => {
     setSubject(value);
@@ -325,7 +365,7 @@ export default function QuizzesScreen() {
                 </View>
                 <View style={styles.stepper}>
                   <TouchableOpacity
-                    activeOpacity={0.8}
+                    activeOpacity={0.78}
                     disabled={isPending || questionCount <= 1}
                     onPress={() => adjustQuestionCount(-1)}
                     style={[
@@ -334,9 +374,9 @@ export default function QuizzesScreen() {
                         styles.stepperButtonDisabled,
                     ]}
                   >
-                    <MaterialCommunityIcons
-                      name="minus"
-                      size={18}
+                    <Ionicons
+                      name="remove"
+                      size={17}
                       color={
                         isPending || questionCount <= 1
                           ? colors.textMuted
@@ -348,7 +388,7 @@ export default function QuizzesScreen() {
                     <Text style={styles.stepperValue}>{questionCount}</Text>
                   </View>
                   <TouchableOpacity
-                    activeOpacity={0.8}
+                    activeOpacity={0.78}
                     disabled={isPending || questionCount >= 20}
                     onPress={() => adjustQuestionCount(1)}
                     style={[
@@ -357,9 +397,9 @@ export default function QuizzesScreen() {
                         styles.stepperButtonDisabled,
                     ]}
                   >
-                    <MaterialCommunityIcons
-                      name="plus"
-                      size={18}
+                    <Ionicons
+                      name="add"
+                      size={17}
                       color={
                         isPending || questionCount >= 20
                           ? colors.textMuted
@@ -376,18 +416,18 @@ export default function QuizzesScreen() {
                   return (
                     <TouchableOpacity
                       key={count}
-                      activeOpacity={0.8}
+                      activeOpacity={0.78}
                       disabled={isPending}
                       onPress={() => setQuestionCount(count)}
                       style={[
                         styles.countChip,
-                        selected && styles.chipSelected,
+                        selected && styles.countChipSelected,
                       ]}
                     >
                       <Text
                         style={[
-                          styles.chipText,
-                          selected && styles.chipTextSelected,
+                          styles.countChipText,
+                          selected && styles.countChipTextSelected,
                         ]}
                       >
                         {count}
@@ -397,45 +437,53 @@ export default function QuizzesScreen() {
                 })}
               </View>
 
-              {/* Difficulty Tiles */}
+              {/* Difficulty Badges */}
               <Text style={[styles.inputLabel, styles.fieldSpacing]}>
                 Difficulty level
               </Text>
               <View style={styles.difficultyRow}>
                 {DIFFICULTY_OPTIONS.map((option) => {
                   const selected = difficulty === option.value;
+                  const palette = getDifficultyPalette(option.value, isDark);
                   return (
                     <TouchableOpacity
                       key={option.value}
-                      activeOpacity={0.82}
+                      activeOpacity={0.78}
                       disabled={isPending}
                       onPress={() => setDifficulty(option.value)}
                       style={[
-                        styles.difficultyTile,
-                        selected && styles.difficultyTileSelected,
+                        styles.difficultyBadge,
+                        selected && {
+                          backgroundColor: palette.bg,
+                          borderColor: palette.border,
+                          borderWidth: 1.5,
+                        },
                       ]}
                     >
                       <View
                         style={[
-                          styles.difficultyIconBox,
-                          selected && styles.difficultyIconBoxSelected,
+                          styles.difficultyIconCircle,
+                          { backgroundColor: palette.bg },
                         ]}
                       >
-                        <MaterialCommunityIcons
+                        <Ionicons
                           name={option.icon}
-                          size={20}
-                          color={selected ? colors.accent : colors.textMuted}
+                          size={14}
+                          color={palette.color}
                         />
                       </View>
                       <Text
                         style={[
-                          styles.difficultyLabel,
-                          selected && styles.chipTextSelected,
+                          styles.difficultyBadgeText,
+                          selected && {
+                            color: palette.color,
+                            fontWeight: "800",
+                          },
                         ]}
+                        numberOfLines={1}
                       >
                         {option.label}
                       </Text>
-                      <Text style={styles.difficultyHint}>{option.hint}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -477,13 +525,26 @@ export default function QuizzesScreen() {
                     {questionCount} {questionCount === 1 ? "MCQ" : "MCQs"}
                   </Text>
                 </View>
-                <View style={styles.summaryPill}>
-                  <MaterialCommunityIcons
+                <View
+                  style={[
+                    styles.summaryPill,
+                    {
+                      backgroundColor: activeDifficultyPalette.bg,
+                      borderColor: activeDifficultyPalette.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
                     name={activeDifficulty.icon}
                     size={13}
-                    color={colors.textSecondary}
+                    color={activeDifficultyPalette.color}
                   />
-                  <Text style={styles.summaryPillText}>
+                  <Text
+                    style={[
+                      styles.summaryPillText,
+                      { color: activeDifficultyPalette.color },
+                    ]}
+                  >
                     {formatDifficultyLabel(difficulty)}
                   </Text>
                 </View>
@@ -788,20 +849,23 @@ const makeStyles = (colors) =>
     stepper: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-    },
-    stepperButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 11,
-      alignItems: "center",
-      justifyContent: "center",
+      gap: 4,
+      padding: 4,
+      borderRadius: 13,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
+    stepperButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 9,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceAlt,
+    },
     stepperButtonDisabled: {
-      opacity: 0.45,
+      opacity: 0.4,
     },
     stepperValueBox: {
       minWidth: 34,
@@ -810,9 +874,9 @@ const makeStyles = (colors) =>
     },
     stepperValue: {
       textAlign: "center",
-      color: colors.accent,
-      fontSize: 18,
-      fontWeight: "900",
+      color: colors.textPrimary,
+      fontSize: 17,
+      fontWeight: "800",
     },
     countPresetRow: {
       flexDirection: "row",
@@ -821,58 +885,66 @@ const makeStyles = (colors) =>
     },
     countChip: {
       flex: 1,
-      minHeight: 38,
+      height: 42,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 11,
+      borderRadius: 12,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
+    },
+    countChipSelected: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.accent,
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.24,
+          shadowRadius: 6,
+        },
+        android: { elevation: 3 },
+      }),
+    },
+    countChipText: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    countChipTextSelected: {
+      color: colors.buttonText,
+      fontWeight: "800",
     },
     difficultyRow: {
       flexDirection: "row",
-      gap: 10,
+      gap: 8,
       marginTop: 2,
     },
-    difficultyTile: {
+    difficultyBadge: {
       flex: 1,
+      minHeight: 44,
+      flexDirection: "row",
       alignItems: "center",
-      paddingVertical: 13,
-      paddingHorizontal: 8,
-      borderRadius: 15,
+      justifyContent: "center",
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderRadius: 999,
       backgroundColor: colors.surfaceAlt,
       borderWidth: 1,
       borderColor: colors.cardBorder,
     },
-    difficultyTileSelected: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentBorder,
-    },
-    difficultyIconBox: {
-      width: 36,
-      height: 36,
+    difficultyIconCircle: {
+      width: 24,
+      height: 24,
       borderRadius: 12,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      marginBottom: 8,
     },
-    difficultyIconBoxSelected: {
-      backgroundColor: colors.surface,
-      borderColor: colors.accentBorder,
-    },
-    difficultyLabel: {
-      color: colors.textPrimary,
-      fontSize: 13,
-      fontWeight: "800",
-    },
-    difficultyHint: {
-      color: colors.textMuted,
-      fontSize: 10.5,
-      fontWeight: "600",
-      marginTop: 2,
+    difficultyBadgeText: {
+      color: colors.textSecondary,
+      fontSize: 12.5,
+      fontWeight: "700",
     },
     summaryCard: {
       padding: 14,
